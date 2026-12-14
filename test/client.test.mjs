@@ -58,7 +58,7 @@ test('the plugin injects only the slot registry and the Connection carrier', () 
   assert.equal(typeof plugin.apply, 'function')
 })
 
-test('the panel registers into the native Models footer, not a page of its own', () => {
+test('uses the plugin configuration slot and retains the legacy Models footer', () => {
   const injected = []
   const registered = []
   const ctx = {
@@ -76,13 +76,14 @@ test('the panel registers into the native Models footer, not a page of its own',
     },
   }
   plugin.apply(ctx)
-  assert.deepEqual(injected, ['settings.models.footer'])
-  assert.equal(registered.length, 1)
+  assert.deepEqual(injected, ['settings.models.footer', 'plugins.bundle.config'])
+  assert.equal(registered.length, 2)
   assert.equal(registered[0].spec.name, 'settings.models.footer')
   assert.equal(registered[0].spec.id, 'azure-gateway-entra')
   assert.equal(typeof registered[0].spec.order, 'number')
   assert.equal(typeof registered[0].spec.label, 'function')
   assert.equal(typeof registered[0].component, 'function')
+  assert.equal(registered[1].spec.key, '@local/dsh-azure-gateway-entra')
 })
 
 test('the panel speaks only to its own authenticated channel', () => {

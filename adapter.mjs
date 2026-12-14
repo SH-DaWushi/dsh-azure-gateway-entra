@@ -97,6 +97,12 @@ export function makeGatewayAdapter(deps) {
     adapter,
     sessions,
     get providers() { return [...routes.keys()] },
+    /** Dispatch a native model while using only the referenced connection's account and URL. */
+    streamBound(connectionId, model, options) {
+      const route = [...routes.values()].find(item => item.connection.id === connectionId && !item.retired)
+      if (!route) return failing(reject('INVALID_CONFIG', 'The selected Azure AI Gateway is no longer available.'))
+      return dispatch(route, model, options)
+    },
     describe(provider) {
       const route = routes.get(provider)
       if (route === undefined) return undefined

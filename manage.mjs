@@ -29,7 +29,7 @@ function authorizationUrl(value, tenantId) {
 class Conflict extends Error {}
 
 /** Called only through the host's authenticated private Desktop channel. */
-export function createGatewayManagement({ getConfig, getAccount, persist }) {
+export function createGatewayManagement({ getConfig, getAccount, persist, isNativeAuth = () => false }) {
   const pending = new Map();
   const errors = new Set();
   let disposed = false;
@@ -50,7 +50,7 @@ export function createGatewayManagement({ getConfig, getAccount, persist }) {
         ...(includeAccounts && errors.has(connection.id) ? { error: 'Microsoft Entra sign-in did not complete. Try signing in again.' } : {}),
       };
     }
-    return { revision: revisionOf(connections), connections, accounts };
+    return { revision: revisionOf(connections), connections, accounts, nativeAuth: isNativeAuth() };
   }
 
   function cancel(id) {
@@ -89,6 +89,17 @@ export function createGatewayManagement({ getConfig, getAccount, persist }) {
           try {
             written = action === 'import' ? mergeConnections(current, payload.document)
               : { connections: localConnections({ connections: payload.connections }) };
+            if (isNativeAuth()) {
+              const next = new Map(written.connections.map(item => [item.id, item]));
+              for (const previous of localConnections(current)) {
+                const updated = next.get(previous.id);
+                if (!updated || updated.endpoint !== previous.endpoint || updated.tenantId !== previous.tenantId
+                    || updated.clientId !== previous.clientId
+                    || JSON.stringify(updated.models) !== JSON.stringify(previous.models)) {
+                  throw new Error('Preserve existing gateway IDs, deployment bindings and legacy models.');
+                }
+              }
+            }
             if (Buffer.byteLength(JSON.stringify(written)) > CONNECTION_LIMITS.jsonBytes) throw new Error('Configuration too large.');
             exportConnections(written);
             return written;

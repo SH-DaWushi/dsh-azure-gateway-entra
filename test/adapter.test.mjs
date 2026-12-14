@@ -443,7 +443,7 @@ test('dispose is idempotent and clears every grant without touching a default mo
   assert.equal(runtime.sessions.size, 0)
   for (const state of sessions.created) assert.equal(state.signedIn, false)
   assert.deepEqual(Object.keys(runtime).sort(),
-    ['adapter', 'apply', 'describe', 'dispose', 'lastApply', 'providers', 'sessions'])
+    ['adapter', 'apply', 'describe', 'dispose', 'lastApply', 'providers', 'sessions', 'streamBound'])
 })
 
 test('account surfaces are plain closures bound to their own connection', async () => {

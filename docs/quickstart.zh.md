@@ -2,7 +2,11 @@
 
 此插件为 DSH Desktop 的「设置 → 模型提供商」补充 Azure AI 网关配置。它不会改动其他提供商、默认模型或 Azure 资源。
 
-## 在新设备配置
+## 在 Native Auth 改造版使用
+
+在「插件 → Azure AI Gateway · Entra → 配置」新增并登录一个或多个命名网关。然后在「设置 → 模型提供商」新增或编辑自定义提供商，认证方式选 **Azure AI Gateway · Entra**，下拉选择网关目标。API 类型、模型 ID、上下文和思考档位仍通过原生表单设置。新版暂只支持文本输入、Chat Completions 和 Responses，不探测模型或回退 API Key。网关保存后不能把同一 ID 改绑至另一个租户、应用或地址，也不能删除；可禁用或新增。若从原版迁移，先通过插件导入非凭据配置并在新设备登录；不要把整个旧 profile 指向改造版。
+
+## 在普通 DSH Desktop 上配置
 
 1. 在 DSH Desktop `0.3.0-rc.1` 的「插件 → 添加插件」中选择插件目录。首次安装不创建连接，也不会登录或调用模型。
 2. 打开「设置 → 模型提供商」，在 Azure AI 网关区域新增连接。填写连接 ID、名称、Entra 租户 ID 和**公共客户端**的应用 ID，以及本组织的网关地址。支持网关 `/…/models/openai/v1` 地址，或同一地址下的 `/chat/completions`、`/responses` 完整 URL。

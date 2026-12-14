@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Register an authentication driver for DSH Native Auth Desktop and manage named gateways under the plugin's configuration page. The standard model provider form keeps model IDs, API protocol, capacities and reasoning settings.
+- Preserve standalone routes on stock DSH and retain existing legacy IDs on the new edition. Managed bindings never fall back to an API key or an arbitrary provider URL.
+
 ## 0.3.0
 
 - Add an Azure AI Gateway section to DSH Desktop's Model Providers settings, with separate named connections and in-memory Entra sign-in per connection.

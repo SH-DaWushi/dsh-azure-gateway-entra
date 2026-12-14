@@ -1,8 +1,12 @@
 # Azure AI Gateway · Entra SSO for DeepSeek Harness
 
-An independent provider add-on for **DeepSeek Harness Desktop**. It adds an Azure AI Gateway connection editor to **Settings → Model Providers** and registers each configured connection's models with the regular model picker. [中文快速开始](docs/quickstart.zh.md)
+An independent provider add-on for **DeepSeek Harness Desktop**. On the separate Native Auth edition it adds Azure AI Gateway · Entra as an authentication choice in the existing model provider form; on stock 0.3.0-rc.1 it retains the standalone editor. [中文快速开始](docs/quickstart.zh.md)
 
 ## Install and configure
+
+On Native Auth Desktop, add gateways and sign in under **Plugins → Azure AI Gateway · Entra → Configuration**. Then create or edit a custom provider in **Settings → Model Providers**, select **Azure AI Gateway · Entra** and one saved gateway, and set the protocol, models, context and reasoning as usual. The provider stores a gateway reference only. The saved gateway identity (ID, directory, client and endpoint) cannot be replaced or deleted in this version; disable it or add a new gateway. Managed requests use the selected gateway's HTTPS endpoint and require text input; they do not probe models or fall back to an API key.
+
+On stock Desktop:
 
 1. In DSH Desktop `0.3.0-rc.1`, use **Plugins → Add plugin** to install this directory. The bundle starts with no preset connection and makes no Azure requests by itself.
 2. Open **Settings → Model Providers → Azure AI Gateway · Entra**. Add a named connection with your Microsoft Entra tenant ID, public-client application ID, and Azure AI Gateway runtime URL. Use your app registration's loopback redirect host, port, and path.

@@ -3,6 +3,7 @@ import { mountGateway } from './adapter.mjs';
 import { normalizeConnections } from './connections.mjs';
 import { isDesktopPeer, isLocalDesktopHost } from './desktop.mjs';
 import { createGatewayManagement } from './manage.mjs';
+import { createModelAuthDriver } from './model-auth-driver.mjs';
 
 export { validateConfig } from './config.mjs';
 
@@ -33,12 +34,24 @@ export function apply(ctx, config) {
   ctx.inject(['connection', 'webServer'], local => {
     const localHost = () => !!desktopAuthentication && isLocalDesktopHost(local);
     if (!localHost()) return;
-    const runtime = mountGateway({ ctx: local, connections: normalizeConnections(config),
+    const connections = normalizeConnections(config);
+    const runtime = mountGateway({ ctx: local, connections,
       LlmAdapter, LlmError, attributionHeaders,
       retry: resolveRetryPolicy({ mode: 'normal', maxRetries: 0 }, name),
       authorize: localHost, authorizeManagement: localHost });
+    let nativeAuth = false;
+    local.inject(['modelAuthProviders'], bound => {
+      if (bound.modelAuthProviders.version !== 1) return;
+      bound.modelAuthProviders.register(createModelAuthDriver({ runtime, connections, localHost,
+        authorizePeer: peer => isDesktopPeer(peer, desktopAuthentication.apply) }));
+      bound.effect(() => {
+        nativeAuth = true;
+        return () => { nativeAuth = false; };
+      });
+    });
     const management = createGatewayManagement({
       getConfig: () => config,
+      isNativeAuth: () => nativeAuth,
       getAccount: id => {
         const item = [...runtime.sessions.values()].find(session => session.connection.id === id);
         return item && { signIn: item.signIn, signOut: item.signOut, snapshot: item.account };

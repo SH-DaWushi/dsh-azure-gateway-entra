@@ -51,6 +51,7 @@ window.__ModuleLoader__.load({
     /** Single endpoint on that channel; every operation is an `action` in the payload. */
     const ENDPOINT = 'configure'
     const SLOT = 'settings.models.footer'
+    const PLUGIN_CONFIG_SLOT = 'plugins.bundle.config'
     const SLOT_ID = 'azure-gateway-entra'
     const SLOT_ORDER = 40
     const PORTABLE_VERSION = 1
@@ -85,6 +86,8 @@ window.__ModuleLoader__.load({
     const STRINGS = {
       en: {
         title: 'Azure AI Gateway · Entra',
+        managedModels: 'Configure models in Model Providers. Existing legacy models are retained without changes.',
+        gatewayPinned: 'To change the tenant, application, or endpoint of a saved gateway, add a new gateway.',
         intro: 'Named gateway connections, their Microsoft Entra sign-in, and the models each one exposes.',
         capabilityHint: 'Capabilities are declarations, not guesses: mark tool support, sampling and reasoning values only after verifying the route behind the alias.',
         securityHint: 'Management and sign-in work only in the packaged DSH desktop client on this machine. Tokens stay in this DSH instance\'s memory and are never exported.',
@@ -231,6 +234,8 @@ window.__ModuleLoader__.load({
       },
       zh: {
         title: 'Azure AI 网关 · Entra',
+        managedModels: '请在模型提供商中配置模型。已有旧模型保留，不在此修改。',
+        gatewayPinned: '如需更改已保存网关的租户、应用或地址，请新增网关。',
         intro: '按名称管理网关连接、对应的 Microsoft Entra 登录状态，以及每个连接提供的模型。',
         capabilityHint: '能力是声明而非猜测：只有在核实别名背后的实际路由后，才标注工具调用、采样和思考档位。',
         securityHint: '管理与登录仅在已打包的 DSH 桌面客户端、且在本机可用。令牌只保存在本 DSH 实例的内存中，且从不导出。',
@@ -1065,6 +1070,7 @@ window.__ModuleLoader__.load({
           revision,
           connections: Array.isArray(next.connections) ? next.connections : [],
           accounts: accountsOf(next),
+          nativeAuth: next.nativeAuth === true,
         })
         setDraft(draftFromValue(next))
         setIssues(null)
@@ -1610,6 +1616,7 @@ window.__ModuleLoader__.load({
       }
 
       function renderConnection(connection) {
+        const nativeAuth = server?.nativeAuth === true
         const account = accountOf(accounts, connection)
         const open = openKey === connection.key
         const bodyId = uid + '-body-' + connection.key
@@ -1630,7 +1637,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'age-name' }, name),
               h('span', { className: 'age-id' }, idText)),
             statusChip(account, connection),
-            h('span', { className: 'age-actions' },
+            nativeAuth && connection.persisted ? null : h('span', { className: 'age-actions' },
               deleting
                 ? h('span', { className: 'age-confirm', role: 'group', 'aria-label': t('deleteConnection') },
                   h('span', { className: 'age-err' }, t('deleteConnectionConfirm', { name })),
@@ -1659,11 +1666,13 @@ window.__ModuleLoader__.load({
                   id: fieldId(connection, null, 'tenantId'), label: t('tenantId'), value: connection.tenantId,
                   onChange: bindConnection(connection.key, 'tenantId'), issue: issueText(at('tenantId')),
                   placeholder: '00000000-0000-0000-0000-000000000000', maxLength: 36,
+                  readOnly: nativeAuth && connection.persisted,
                 }),
                 textField({
                   id: fieldId(connection, null, 'clientId'), label: t('clientId'), value: connection.clientId,
                   onChange: bindConnection(connection.key, 'clientId'), issue: issueText(at('clientId')),
                   hint: t('clientIdHint'), placeholder: '00000000-0000-0000-0000-000000000000', maxLength: 36,
+                  readOnly: nativeAuth && connection.persisted,
                 }),
                 textField({
                   id: fieldId(connection, null, 'expectedUsername'), label: t('expectedUsername'),
@@ -1676,6 +1685,7 @@ window.__ModuleLoader__.load({
                   onChange: bindConnection(connection.key, 'endpoint'), issue: issueText(at('endpoint')),
                   hint: t('endpointHint'), maxLength: 512,
                   placeholder: 'https://host.ai.gateway.azure.com/route/models/openai/v1',
+                  readOnly: nativeAuth && connection.persisted,
                 }),
                 selectField({
                   id: fieldId(connection, null, 'redirectHost'), label: t('redirectHost'), value: connection.redirectHost,
@@ -1697,15 +1707,15 @@ window.__ModuleLoader__.load({
                   onChange: bindConnection(connection.key, 'enabled'),
                 }),
               ),
-              h('div', { className: 'age-modelhead', style: { marginTop: '12px' } },
+              nativeAuth ? h('p', { className: 'age-hint' }, t('managedModels') + ' ' + t('gatewayPinned')) : h('div', { className: 'age-modelhead', style: { marginTop: '12px' } },
                 h('span', { className: 'age-modelname' }, t('models') + ' (' + connection.models.length + ')'),
                 h('span', { className: 'age-spacer' }),
                 h('button', {
                   type: 'button', className: 'age-btn', disabled: busy !== '',
                   onClick: () => addModel(connection.key),
                 }, t('addModel'))),
-              connection.models.length === 0 ? h('p', { className: 'age-hint' }, t('emptyModels')) : null,
-              connection.models.map((model, index) => renderModel(connection, model, index)),
+              !nativeAuth && connection.models.length === 0 ? h('p', { className: 'age-hint' }, t('emptyModels')) : null,
+              nativeAuth ? null : connection.models.map((model, index) => renderModel(connection, model, index)),
             )
             : null,
         )
@@ -1833,6 +1843,7 @@ window.__ModuleLoader__.load({
         )
       }
 
+      if (props.onlyLegacy && server?.nativeAuth === true) return null
       const header = [
         h('style', { key: 'age-style' }, CSS),
         h('h2', { className: 'age-title', key: 'age-title' }, t('title')),
@@ -1908,6 +1919,9 @@ window.__ModuleLoader__.load({
         id: SLOT_ID,
         order: SLOT_ORDER,
         label: () => t('title'),
+      }, props => h(Panel, { ...(isRecord(props) ? props : {}), call, t, locale, allowed, onlyLegacy: true })))
+      ctx.slots.inject(PLUGIN_CONFIG_SLOT, () => ctx.slots.register({
+        name: PLUGIN_CONFIG_SLOT, key: '@local/dsh-azure-gateway-entra',
       }, props => h(Panel, { ...(isRecord(props) ? props : {}), call, t, locale, allowed })))
     }
 
