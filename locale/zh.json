@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Azure AI 网关（Entra SSO）",
+    "description": "在模型提供商设置中管理多个 Azure AI 网关连接、模型与 Microsoft Entra 登录。"
+  }
+}

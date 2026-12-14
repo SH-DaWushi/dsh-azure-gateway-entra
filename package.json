@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-azure-gateway-entra",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Microsoft Entra sign-in for Azure AI Gateway model routes in DeepSeek Harness",
   "private": true,
   "type": "module",
@@ -8,13 +8,21 @@
   "scripts": { "test": "node --test test/*.test.mjs" },
   "exports": {
     ".": "./index.mjs",
+    "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
-    "auth.mjs", "config.mjs", "connector.mjs", "index.mjs",
-    "runtime-deps.mjs", "session.mjs", "stream.mjs", "cordis.patch.yml",
-    "locale/*.json", "README.md", "docs/quickstart.zh.md", "docs/troubleshooting.md", "icon.svg"
+    "adapter.mjs", "auth.mjs", "client.js", "config.mjs", "connections.mjs", "desktop.mjs", "index.mjs",
+    "manage.mjs", "responses.mjs", "runtime-deps.mjs", "session.mjs", "stream.mjs", "cordis.patch.yml",
+    "cordis.patch.local.example.yml", "locale/*.json", "README.md", "CHANGELOG.md",
+    "docs/quickstart.zh.md", "docs/troubleshooting.md", "icon.svg"
   ],
-  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web", "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-connection", "@deepseek-ai/dsh-client-locale", "@deepseek-ai/dsh-client-ui-settings-models"]
+    }
+  }
 }

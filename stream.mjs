@@ -185,6 +185,7 @@ export function chatCompletionsUrl(endpoint) {
  *   endpoint: string | URL,
  *   accessToken: string,
  *   options: object,
+ *   wireModel?: string,
  *   modelCapabilities?: object,
  *   attributionHeaders?: Record<string, string>,
  *   fetchImpl?: Function,
@@ -192,7 +193,8 @@ export function chatCompletionsUrl(endpoint) {
  * }} request
  *   `endpoint` is an https base or operation URL; `accessToken` is the
  *   caller-owned Entra token used only as a bearer credential; `options` is the
- *   harness `GenerateOptions`; `modelCapabilities` supplies the configured
+ *   harness `GenerateOptions`; `wireModel` overrides only the gateway-visible
+ *   `model` field, so a DSH alias keeps its exact id in `options`; `modelCapabilities` supplies the configured
  *   route controls; `attributionHeaders` is merged into the request
  *   headers; `fetchImpl` overrides the global fetch; `signal` is an extra
  *   cancellation source combined with `options.signal`.
@@ -223,8 +225,12 @@ function prepareRequest(request) {
     throw fail('INVALID_REQUEST', 'chat completions request needs harness generate options')
   }
   const capability = request.modelCapabilities
+  const wireModel = request.wireModel
+  if (wireModel !== undefined && (typeof wireModel !== 'string' || wireModel.trim().length === 0)) {
+    throw fail('INVALID_CONFIG', 'chat completions wireModel must be a non-empty string when supplied')
+  }
   assertChatCompletionsCapabilities(options, capability)
-  const body = buildRequestBody(options, capability)
+  const body = buildRequestBody(options, capability, wireModel)
   const bodyJson = JSON.stringify(body)
   const headers = buildHeaders(accessToken, request.attributionHeaders)
   const fetchImpl = request.fetchImpl === undefined ? globalThis.fetch : request.fetchImpl
@@ -282,9 +288,10 @@ function buildHeaders(accessToken, attributionHeaders) {
  *
  * @param {object} options - harness `GenerateOptions`.
  * @param {object | undefined} capability - validated configured route controls.
+ * @param {string | undefined} wireModel - gateway model id when it differs from `options.model`.
  * @returns {object} the JSON body.
  */
-function buildRequestBody(options, capability) {
+function buildRequestBody(options, capability, wireModel) {
   if (typeof options.model !== 'string' || options.model.length === 0) {
     throw fail('INVALID_REQUEST', 'chat completions request needs a model id')
   }
@@ -293,7 +300,7 @@ function buildRequestBody(options, capability) {
     throw fail('INVALID_REQUEST', 'chat completions request needs at least one message')
   }
   const body = {
-    model: options.model,
+    model: wireModel ?? options.model,
     stream: true,
     stream_options: { include_usage: true },
     messages,
@@ -312,7 +319,8 @@ function buildRequestBody(options, capability) {
     const stop = options.stop.filter(entry => typeof entry === 'string' && entry.length > 0)
     if (stop.length > 0) body.stop = stop
   }
-  if (capability?.reasoningEffort !== undefined) body.reasoning_effort = capability.reasoningEffort
+  const effort = selectReasoningEffort(options, capability)
+  if (effort !== undefined) body.reasoning_effort = effort
   return body
 }
 
@@ -343,10 +351,53 @@ export function assertChatCompletionsCapabilities(options, capability) {
     throw fail('INVALID_CONFIG', 'this model is not configured to accept stop sequences; remove stop '
       + 'or enable stopSupport only for a verified deployment')
   }
-  if (options.reasoningEffort !== undefined && options.reasoningEffort !== capability.reasoningEffort) {
+  selectReasoningEffort(options, capability)
+}
+
+/**
+ * Resolve the declared reasoning efforts of one route.
+ *
+ * A route may declare a selectable list (`reasoningEfforts`, the multi-effort
+ * form) or the legacy single `reasoningEffort` that this plugin shipped first.
+ * An empty declared list means "no reasoning control", which is how a migrated
+ * configuration that never declared an effort travels.
+ */
+function declaredEfforts(capability) {
+  const declared = capability.reasoningEfforts
+  const legacy = capability.reasoningEffort
+  if (declared === undefined) return legacy === undefined ? [] : [legacy]
+  if (!Array.isArray(declared)
+    || declared.some(id => typeof id !== 'string' || id.length === 0)
+    || new Set(declared).size !== declared.length) {
+    throw fail('INVALID_CONFIG', 'chat completions reasoningEfforts must be a list of distinct effort ids')
+  }
+  return declared.length === 0 && legacy !== undefined ? [legacy] : declared
+}
+
+/**
+ * Select the reasoning effort one call sends.
+ *
+ * A caller-selected effort must be one the route declares; otherwise the call
+ * fails before dispatch instead of silently sending an unverified value. The
+ * adapter-configured default applies only when the caller omits one, and a
+ * route that declares efforts but no default sends none, preserving the
+ * provider's own default.
+ *
+ * @returns {string | undefined} the effort to send, or undefined to omit the field.
+ */
+function selectReasoningEffort(options, capability) {
+  if (capability === undefined) return undefined
+  const efforts = declaredEfforts(capability)
+  const configuredDefault = capability.defaultReasoningEffort ?? capability.reasoningEffort
+  if (configuredDefault !== undefined && !efforts.includes(configuredDefault)) {
+    throw fail('INVALID_CONFIG', 'the configured default reasoning effort is not part of the declared reasoning efforts')
+  }
+  const requested = options.reasoningEffort
+  if (requested !== undefined && !efforts.includes(requested)) {
     throw fail('INVALID_CONFIG', 'the requested reasoning effort is not configured for this model; '
       + 'use the configured effort or omit reasoningEffort')
   }
+  return requested ?? configuredDefault
 }
 
 /** Map the declared tools, or undefined when the request declares none. */

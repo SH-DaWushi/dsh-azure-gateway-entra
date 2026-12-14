@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Add an Azure AI Gateway section to DSH Desktop's Model Providers settings, with separate named connections and in-memory Entra sign-in per connection.
+- Preserve stable provider/model IDs, wire aliases, selected API type, reasoning choices and defaults, and other model capabilities across portable JSON export/import.
+- Add explicit, stateless Responses API transport beside Chat Completions. No automatic protocol switching or model calls during setup.
+- Keep the existing provider and model IDs when migrating a flat single-connection configuration.
+
 ## 0.2.0 — P0 preview
 
 - Publish the DeepSeek Harness adapter as an independent source repository with a disabled, placeholder-only bundle configuration.
