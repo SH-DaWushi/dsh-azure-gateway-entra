@@ -34,7 +34,8 @@ export function apply(ctx, config) {
     const localHost = () => !!desktopAuthentication && isLocalDesktopHost(local);
     if (!localHost()) return;
     const runtime = mountGateway({ ctx: local, connections: normalizeConnections(config),
-      LlmAdapter, LlmError, attributionHeaders, resolveRetryPolicy,
+      LlmAdapter, LlmError, attributionHeaders,
+      retry: resolveRetryPolicy({ mode: 'normal', maxRetries: 0 }, name),
       authorize: localHost, authorizeManagement: localHost });
     const management = createGatewayManagement({
       getConfig: () => config,
