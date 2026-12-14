@@ -20,9 +20,8 @@
  *   `LlmRuntime.adapterStream()` normalizes it into a terminal
  *   `finish { kind: 'error' | 'aborted', failure }` exactly as it does for the
  *   built-in adapters.
- * - Text and Agent tool calls only (first version). Image and file blocks are
- *   rejected with UNSUPPORTED_CONTENT; declare `inputModalities: ['text']` on
- *   the route so the runtime projects them to text before dispatch.
+ * - Native managed routes can send Host-resolved image parts in user and tool
+ *   history. Unresolved image references and file blocks are refused.
  *
  * @module azure-gateway-entra/stream
  */
@@ -424,6 +423,14 @@ function buildTools(tools) {
 /** Map the request history onto chat completions messages. */
 function buildMessages(options) {
   const messages = []
+  let toolImages = []
+  function flushToolImages() {
+    if (toolImages.length === 0) return
+    messages.push({ role: 'user', content: [
+      { type: 'text', text: 'Attached image(s) from tool result:' }, ...toolImages,
+    ] })
+    toolImages = []
+  }
   if (typeof options.system === 'string' && options.system.trim().length > 0) {
     messages.push({ role: 'system', content: options.system })
   }
@@ -432,22 +439,23 @@ function buildMessages(options) {
     if (message === null || typeof message !== 'object') {
       throw fail('INVALID_REQUEST', 'chat completions request has a message without a role')
     }
+    if (message.role !== 'tool') flushToolImages()
     switch (message.role) {
       case 'system':
       case 'developer': {
         // Developer messages carry system-level updates plus tool-change blocks
         // that the runtime already projected into the declaration list.
-        const text = textOf(message.content, message.role)
+        const text = contentOf(message.content, message.role)
         if (text.trim().length > 0) messages.push({ role: 'system', content: text })
         break
       }
       case 'user': {
-        const text = textOf(message.content, 'user')
-        if (text.length > 0) messages.push({ role: 'user', content: text })
+        const content = contentOf(message.content, 'user')
+        if (content.length > 0) messages.push({ role: 'user', content })
         break
       }
       case 'assistant': {
-        const text = textOf(message.content, 'assistant')
+        const text = contentOf(message.content, 'assistant')
         const calls = toolCallsOf(message.content)
         if (text.length === 0 && calls.length === 0) break
         messages.push({
@@ -464,34 +472,60 @@ function buildMessages(options) {
         if (typeof callId !== 'string' || callId.length === 0) {
           throw fail('INVALID_REQUEST', 'chat completions tool result has no tool call id')
         }
-        messages.push({ role: 'tool', tool_call_id: callId, content: textOf(message.content, 'tool') })
+        const content = contentOf(message.content, 'tool')
+        if (typeof content === 'string') {
+          messages.push({ role: 'tool', tool_call_id: callId, content })
+          break
+        }
+        const text = content.filter(part => part.type === 'text').map(part => part.text).join('')
+        messages.push({ role: 'tool', tool_call_id: callId, content: text || '(see attached image)' })
+        // Chat Completions tool messages carry text only. Emit images after the
+        // whole group of tool responses so every pending call id is answered first.
+        toolImages.push(...content.filter(part => part.type === 'image_url'))
         break
       }
       default:
         throw fail('UNSUPPORTED_CONTENT', 'chat completions cannot represent message role ' + String(message.role))
     }
   }
+  flushToolImages()
   return messages
 }
 
 /**
- * Join the model-facing text of one content array.
- *
- * Reasoning and tool-call blocks contribute no text: they are represented by
- * their own fields. Tool-change blocks are already projected into the tool
- * declarations. Every other block type, notably images and files, has no text
- * form on this route.
+ * Build a data URL only from a Host-resolved image, never a caller-supplied URL.
+ * @param {object} image - a managed request's base64 image part.
+ * @returns {string} the wire data URL.
  */
-function textOf(content, role) {
-  let text = ''
-  if (!Array.isArray(content)) return text
+export function imageDataUrl(image) {
+  const { data, mediaType } = image
+  if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mediaType)
+    || typeof data !== 'string' || data.length === 0 || data.length % 4 !== 0
+    || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+    throw fail('UNSUPPORTED_CONTENT', 'the request image must be resolved by the Host to base64 image data')
+  }
+  return `data:${mediaType};base64,${data}`
+}
+
+/** Preserve text-only messages as strings, and keep the order of mixed parts. */
+function contentOf(content, role) {
+  if (!Array.isArray(content)) return ''
+  const parts = []
+  let hasImage = false
   for (const block of content) {
     if (block === null || typeof block !== 'object') {
       throw fail('INVALID_REQUEST', 'chat completions ' + role + ' content block is not an object')
     }
     switch (block.type) {
       case 'text':
-        if (typeof block.text === 'string') text += block.text
+        if (typeof block.text === 'string' && block.text.length > 0) parts.push({ type: 'text', text: block.text })
+        break
+      case 'image':
+        if (role !== 'user' && role !== 'tool') {
+          throw fail('UNSUPPORTED_CONTENT', 'chat completions cannot represent an image in a ' + role + ' message')
+        }
+        hasImage = true
+        parts.push({ type: 'image_url', image_url: { url: imageDataUrl(block) } })
         break
       case 'reasoning':
       case 'tool-call':
@@ -502,7 +536,7 @@ function textOf(content, role) {
         throw fail('UNSUPPORTED_CONTENT', 'chat completions cannot represent ' + role + ' content block ' + String(block.type))
     }
   }
-  return text
+  return hasImage ? parts : parts.map(part => part.text).join('')
 }
 
 /** Map assistant tool-call blocks onto the wire tool_calls array. */

@@ -10,11 +10,12 @@ const row = id => ({ id, name: id, tenantId, clientId,
     reasoningEfforts: ['low', 'high'], defaultReasoningEffort: 'low' }] });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture(config = {}, account) {
+function fixture(config = {}, account, options = {}) {
   let writes = 0;
   const mgmt = createGatewayManagement({ getConfig: () => config,
     getAccount: id => id === 'a' ? account : undefined,
     async persist({ derive }) { const next = derive(config); config = next; writes++; },
+    ...options,
   });
   return { ...mgmt, get writes() { return writes; } };
 }
@@ -42,6 +43,106 @@ test('save and merge use commit-time revisions and preserve the model settings',
   assert.equal(imported.value.accounts.a.signedIn, false);
   assert.equal(mgmt.writes, 1);
   assert.equal(newDevice.writes, 1);
+});
+
+test('local opt-in uses its own action and revision; old draft saves and portable merges preserve it', async () => {
+  const cleared = [];
+  const mgmt = fixture({ connections: [row('a'), row('b')] }, undefined, {
+    rememberLoginAvailable: async () => true,
+    async clearRememberedLogin(connection) { cleared.push(connection.id); },
+  });
+  const initial = (await mgmt.handle({ action: 'read' })).value;
+  assert.equal(initial.accounts.a.rememberLoginAvailable, true);
+  assert.equal(initial.accounts.a.rememberLoginStatus, undefined);
+  assert.equal(initial.connections[0].rememberLogin, undefined);
+  const topology = await mgmt.handle({ action: 'save', revision: initial.revision, connections: [{ ...row('a'), rememberLogin: true }] });
+  assert.equal(topology.error.code, 'remember-login-change-required');
+  const enabled = await mgmt.handle({ action: 'remember-login', id: 'a', enabled: true, revision: initial.revision });
+  assert.equal(enabled.ok, true);
+  assert.notEqual(enabled.value.revision, initial.revision);
+  assert.equal(enabled.value.connections[0].rememberLogin, true);
+  assert.equal(enabled.value.accounts.a.rememberLoginStatus, 'checking');
+  assert.equal((await mgmt.handle({ action: 'read' })).value.accounts.a.rememberLoginStatus, 'not-stored');
+  assert.equal(enabled.value.connections[1].rememberLogin, undefined);
+  assert.deepEqual(cleared, []);
+  assert.equal((await mgmt.handle({ action: 'remember-login', id: 'a', enabled: false, revision: initial.revision })).error.code, 'conflict');
+  const save = await mgmt.handle({ action: 'save', revision: enabled.value.revision, connections: [{ ...row('a'), name: 'Changed' }, row('b')] });
+  assert.equal(save.value.connections[0].rememberLogin, true);
+  const add = document => mgmt.handle({ action: 'import', revision: save.value.revision, document: JSON.stringify(document) });
+  assert.equal((await add({ version: 1, connections: [{ ...row('c'), rememberLogin: true }] })).error.code, 'invalid-config');
+  const imported = await add({ version: 1, connections: [row('c')] });
+  assert.deepEqual(imported.value.connections.map(connection => connection.rememberLogin === true), [true, false, false]);
+  assert.doesNotMatch((await mgmt.handle({ action: 'export' })).value, /rememberLogin/);
+});
+
+test('old Desktop and disabled routes cannot opt in; baseline sign-in is unaffected', async () => {
+  let signIns = 0;
+  const account = { snapshot: () => ({ configured: true, signedIn: false }), async signIn() { signIns++; } };
+  const mgmt = fixture({ connections: [row('a'), { ...row('b'), enabled: false }] }, account, {
+    async rememberLoginAvailable() { throw new Error('synthetic-do-not-expose'); },
+    async clearRememberedLogin() { assert.fail('opt-out must not touch stored credentials'); },
+  });
+  const initial = (await mgmt.handle({ action: 'read' })).value;
+  assert.equal(initial.accounts.a.rememberLoginAvailable, false);
+  assert.equal(initial.accounts.b.rememberLoginAvailable, false);
+  for (const id of ['a', 'b']) {
+    const result = await mgmt.handle({ action: 'remember-login', id, enabled: true, revision: initial.revision });
+    assert.equal(result.error.code, 'remember-login-unavailable');
+    assert.doesNotMatch(JSON.stringify(result), /synthetic-do-not-expose/);
+  }
+  assert.equal((await mgmt.handle({ action: 'sign-in', id: 'a' })).ok, true);
+  await tick();
+  assert.equal(signIns, 1);
+  assert.equal(mgmt.writes, 0);
+});
+
+test('removing, disabling, or changing a remembered binding requires confirmed cleanup first', async () => {
+  let shouldFail = true;
+  const calls = [];
+  const mgmt = fixture({ connections: [{ ...row('a'), rememberLogin: true }, row('b')] }, undefined, {
+    rememberLoginAvailable: () => false,
+    async clearRememberedLogin(connection) {
+      calls.push(connection.id);
+      if (shouldFail) throw new Error('synthetic-detail');
+    },
+  });
+  const initial = (await mgmt.handle({ action: 'read' })).value;
+  assert.equal(initial.accounts.a.rememberLoginStatus, 'unavailable');
+  for (const connections of [[row('b')], [{ ...row('a'), enabled: false }], [{ ...row('a'), expectedUsername: 'different@example.test' }]]) {
+    assert.equal((await mgmt.handle({ action: 'save', revision: initial.revision, connections })).error.code, 'remember-login-change-required');
+  }
+  assert.deepEqual(calls, []);
+  const disable = () => mgmt.handle({ action: 'remember-login', id: 'a', enabled: false, revision: initial.revision });
+  const failure = await disable();
+  assert.equal(failure.error.code, 'remember-login-clear-failed');
+  assert.doesNotMatch(JSON.stringify(failure), /synthetic-detail/);
+  assert.equal((await mgmt.handle({ action: 'read' })).value.connections[0].rememberLogin, true);
+  assert.equal(mgmt.writes, 0);
+  shouldFail = false;
+  const disabled = await disable();
+  assert.equal(disabled.ok, true);
+  assert.equal(disabled.value.connections[0].rememberLogin, undefined);
+  assert.equal(disabled.value.accounts.a.rememberLoginStatus, undefined);
+  assert.deepEqual(calls, ['a', 'a']);
+  assert.equal(mgmt.writes, 1);
+});
+
+test('closing waits for credential cleanup and blocks mutations during cleanup', async () => {
+  let confirmClear;
+  const account = { snapshot: () => ({ configured: true, signedIn: false, rememberLoginStatus: 'stored' }) };
+  const mgmt = fixture({ connections: [{ ...row('a'), rememberLogin: true }] }, account, {
+    rememberLoginAvailable: () => true,
+    clearRememberedLogin() { return new Promise(resolve => { confirmClear = resolve; }); },
+  });
+  const initial = (await mgmt.handle({ action: 'read' })).value;
+  assert.equal(initial.accounts.a.rememberLoginStatus, 'stored');
+  const closing = mgmt.handle({ action: 'remember-login', id: 'a', enabled: false, revision: initial.revision });
+  await tick();
+  assert.equal(mgmt.writes, 0);
+  assert.equal((await mgmt.handle({ action: 'sign-in', id: 'a' })).error.code, 'remember-login-busy');
+  confirmClear();
+  assert.equal((await closing).ok, true);
+  assert.equal(mgmt.writes, 1);
 });
 
 test('validation never commits credentials or echoes injected data', async () => {

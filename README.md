@@ -4,7 +4,7 @@ An independent provider add-on for **DeepSeek Harness Desktop**. On the separate
 
 ## Install and configure
 
-On Native Auth Desktop, add gateways and sign in under **Plugins → Azure AI Gateway · Entra → Configuration**. Then create or edit a custom provider in **Settings → Model Providers**, select **Azure AI Gateway · Entra** and one saved gateway, and set the protocol, models, context and reasoning as usual. The provider stores a gateway reference only. The saved gateway identity (ID, directory, client and endpoint) cannot be replaced or deleted in this version; disable it or add a new gateway. Managed requests use the selected gateway's HTTPS endpoint and require text input; they do not probe models or fall back to an API key.
+On Native Auth Desktop, add gateways and sign in under **Plugins → Azure AI Gateway · Entra → Configuration**. Then create or edit a custom provider in **Settings → Model Providers**, select **Azure AI Gateway · Entra** and one saved gateway, and set the protocol, models, context and reasoning as usual. The provider stores a gateway reference only. The saved gateway identity (ID, directory, client and endpoint) cannot be replaced or deleted in this version; disable it or add a new gateway. For an image-capable deployment, enable image input on the native model row. Chat Completions and Responses send images through the selected endpoint, subject to the Host image budget; the plugin does not probe model capabilities or fall back to an API key. Image input requires a matching updated Native Auth Host.
 
 On stock Desktop:
 
@@ -25,7 +25,7 @@ Back up your private profile configuration and never enable two copies of the bu
 
 ## Scope and verification
 
-- This add-on is for a **single trusted user on a local DSH Desktop**. Browser, shared, relayed, and proxied use are not supported. It does not treat a loopback listener alone as proof of identity. Access and refresh tokens stay in Host memory, isolated per connection. Saving configuration can remount the plugin and clear the current grants.
+- This add-on is for a **single trusted user on a local DSH Desktop**. Browser, shared, relayed, and proxied use are not supported. By default, sign-in lasts only for the current DSH process. On the matching Windows Native Auth edition, enable **Remember sign-in on this device** for a saved gateway, then sign in. The refresh grant is encrypted with Windows DPAPI under the current Windows account and is bound to that gateway; access tokens stay in memory. Sign out or turn off the setting to remove the saved grant. The option and credentials do not travel in exported configuration; Microsoft account or tenant policy can still require a new interactive sign-in.
 - Model text, tool calls, cancellation, and usage are tested with synthetic streaming responses. Tools are never dropped to make an incompatible route appear usable. For documented model limits and HTTP diagnostics, see [Troubleshooting](docs/troubleshooting.md).
 - Real Azure sign-in, gateway routing, and model inference on an actual deployment require separate validation. Fixture tests do not prove a live alias configuration works.
 - This is an independent project, not affiliated with or endorsed by Microsoft, Azure, OpenAI, or DeepSeek.

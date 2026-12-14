@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0
+
+- A sign-in click opens the external browser when its own Microsoft authorization page is ready. A reopen button remains available if the browser does not open.
+- Native Auth Desktop can send images to a compatible Chat Completions or Responses deployment when the model declares image input. The matching Desktop update resolves and budgets image attachments before transmission.
+- On Windows Native Auth Desktop, each gateway can opt in to remembering the sign-in on this device. Only the refresh grant is encrypted at rest with Windows DPAPI under the current user; access tokens stay in memory.
+
+## 0.4.2
+
+- A model declaring image input no longer fails every text request: the image check now follows the request's own content, and the projected route advertises text only.
+- Refusals are raised as typed `LlmError` values, so the Host shows the actual reason instead of the generic "cannot use its configured auth target" diagnostic.
+
+## 0.4.1
+
+- Adding a gateway while the panel runs beside native model authentication no longer drafts a model row its own editor cannot show, which previously made saving fail on fields that were not on screen.
+- A refused save now names each outstanding field and its reason instead of only counting them.
+
 ## 0.4.0
 
 - Register an authentication driver for DSH Native Auth Desktop and manage named gateways under the plugin's configuration page. The standard model provider form keeps model IDs, API protocol, capacities and reasoning settings.

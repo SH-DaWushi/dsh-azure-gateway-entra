@@ -1,7 +1,7 @@
 /** Azure AI Gateway Responses transport. DSH owns history; the gateway stores no response for replay. */
 import { createHash } from 'node:crypto'
 import { modelEndpoint } from './connections.mjs'
-import { ChatCompletionsStreamError } from './stream.mjs'
+import { ChatCompletionsStreamError, imageDataUrl } from './stream.mjs'
 
 const REPLAY_KIND = 'azure-gateway-responses-v1'
 const MAX_ERROR_BYTES = 64 * 1024
@@ -153,8 +153,12 @@ function buildInput(options, routeKey, historicalCalls) {
     const content = message.content ?? []
     if (!Array.isArray(content)) throw failure('INVALID_REQUEST', 'Responses message content must be an array')
     for (const block of content) {
-      if (!['text', 'reasoning', 'tool-call', 'tool-addition', 'tool-removal'].includes(block?.type)) {
-        throw failure('UNSUPPORTED_CONTENT', 'the Responses transport accepts only text and function-tool history')
+      if (block?.type === 'image') {
+        if (role !== 'user' && role !== 'tool') {
+          throw failure('UNSUPPORTED_CONTENT', `the Responses API cannot represent an image in a ${role} message`)
+        }
+      } else if (!['text', 'reasoning', 'tool-call', 'tool-addition', 'tool-removal'].includes(block?.type)) {
+        throw failure('UNSUPPORTED_CONTENT', 'the Responses transport accepts only text, images, and function-tool history')
       }
     }
     if (role === 'assistant') {
@@ -182,16 +186,31 @@ function buildInput(options, routeKey, historicalCalls) {
       for (const item of pending) input.push(toWireReasoning(item))
       continue
     }
-    const text = content.filter(block => block.type === 'text').map(block => block.text ?? '').join('')
+    const parts = inputContent(content)
     if (role === 'tool') {
       const callId = message.toolCallId ?? message.source?.callId
       if (!nonempty(callId)) throw failure('INVALID_REQUEST', 'a Responses tool result is missing its call id')
-      input.push({ type: 'function_call_output', call_id: callId, output: text })
-    } else if (text.length > 0) {
-      input.push({ type: 'message', role, content: text })
+      input.push({ type: 'function_call_output', call_id: callId, output: parts })
+    } else if (parts.length > 0) {
+      input.push({ type: 'message', role, content: parts })
     }
   }
   return input
+}
+
+function inputContent(content) {
+  if (!content.some(block => block.type === 'image')) {
+    return content.filter(block => block.type === 'text').map(block => block.text ?? '').join('')
+  }
+  const parts = []
+  for (const block of content) {
+    if (block.type === 'text' && typeof block.text === 'string' && block.text.length > 0) {
+      parts.push({ type: 'input_text', text: block.text })
+    } else if (block.type === 'image') {
+      parts.push({ type: 'input_image', detail: 'auto', image_url: imageDataUrl(block) })
+    }
+  }
+  return parts
 }
 
 function matchingReplay(message, options, routeKey, blockCount) {

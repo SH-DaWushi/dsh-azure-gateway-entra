@@ -2,7 +2,8 @@
  * Multi-connection Azure AI Gateway adapter.
  *
  * One named connection owns one provider route, one Entra client, one in-memory
- * grant and one request lifetime. Disabled connections are never registered, so
+ * grant and one request lifetime. Only explicitly opted-in connections may use
+ * a local protected refresh store. Disabled connections are never registered, so
  * a retired route cannot be reached through the model selector. The host's
  * trust decision arrives as an injected `authorize` callback: this module never
  * reads process state, never assumes a loopback host, and never falls back to
@@ -22,8 +23,8 @@
  *   than sent with this user's Entra token. Shared and remote modes are
  *   rejected by host admission as well; this check is the adapter's own
  *   fail-closed backstop, and it never upgrades the host's decision.
- * - A configuration re-apply retires replaced connections: their session is
- *   signed out, their in-flight requests are cancelled, and the old route
+ * - A configuration re-apply retires replaced connections: their in-memory grant
+ *   is dropped without deleting a remembered sign-in, their requests are cancelled, and the old route
  *   object refuses any later dispatch. An obsolete adapter generation therefore
  *   cannot reuse a retired grant.
  * - Nothing here selects or changes a default model.
@@ -65,8 +66,11 @@ export function makeGatewayAdapter(deps) {
       tenantId: connection.tenantId, clientId: connection.clientId,
       redirectHost: connection.redirectHost, redirectPort: connection.redirectPort, redirectPath: connection.redirectPath,
     }) : undefined
+    const secretStore = client && connection.rememberLogin === true
+      ? resolved.createSecretStore?.({ connection, enabled: true }) : undefined
     const session = resolved.createSession({
       client, tenantId: connection.tenantId, expectedUsername: connection.expectedUsername,
+      ...(secretStore === undefined ? {} : { secretStore }),
     })
     return {
       connection,
@@ -78,12 +82,15 @@ export function makeGatewayAdapter(deps) {
     }
   }
 
-  /** Retire one connection runtime: refuse new dispatch, cancel, sign out. */
+  /** Retire one connection runtime: refuse new dispatch and clear memory only. */
   function retire(route) {
     if (route.retired) return
     route.retired = true
     try { route.lifetime.abort() } catch { /* already aborted */ }
-    try { route.session.signOut() } catch { /* memory-only session cannot throw usefully */ }
+    try {
+      if (typeof route.session.dispose === 'function') route.session.dispose()
+      else if (route.connection.rememberLogin !== true) route.session.signOut() // Older in-memory test doubles.
+    } catch { /* retirement cannot be vetoed */ }
   }
 
   /** Resolve the live route for one provider, refusing retired or unknown routes. */
@@ -477,6 +484,7 @@ function resolveDeps(deps) {
   }
   if (deps.authorizeManagement !== undefined) requireFunction(deps.authorizeManagement, 'authorizeManagement')
   if (deps.registerConnector !== undefined) requireFunction(deps.registerConnector, 'registerConnector')
+  if (deps.createSecretStore !== undefined) requireFunction(deps.createSecretStore, 'createSecretStore')
   return Object.freeze({
     LlmAdapter: deps.LlmAdapter,
     LlmError: deps.LlmError,
@@ -484,6 +492,7 @@ function resolveDeps(deps) {
     authorizeManagement: deps.authorizeManagement,
     createEntraClient: deps.createEntraClient ?? createEntraClient,
     createSession: deps.createSession ?? createSession,
+    createSecretStore: deps.createSecretStore,
     streamChatCompletions: deps.transports?.chatCompletions ?? streamChatCompletions,
     streamResponses: deps.transports?.responses ?? streamResponses,
     assertChatCompletions: deps.assertCapabilities?.chatCompletions ?? assertChatCompletionsCapabilities,
@@ -535,7 +544,7 @@ function planRoutes(connections) {
 /** Stable identity of one connection's runtime-relevant fields. */
 function signatureOf(connection) {
   return JSON.stringify([
-    connection.provider, connection.tenantId, connection.clientId, connection.expectedUsername ?? null,
+    connection.provider, connection.tenantId, connection.clientId, connection.expectedUsername ?? null, connection.rememberLogin === true,
     connection.endpoint, connection.redirectHost, connection.redirectPort, connection.redirectPath,
     connection.models.map(model => [
       model.id, model.alias, model.apiStyle, model.toolSupport ?? null,
@@ -601,7 +610,12 @@ function providerName(route) {
 
 function accountOf(route) {
   const snapshot = route.session.snapshot()
-  return { configured: snapshot.configured === true, signedIn: snapshot.signedIn === true, username: snapshot.username }
+  return { configured: snapshot.configured === true, signedIn: snapshot.signedIn === true, username: snapshot.username,
+    ...(route.connection.rememberLogin === true ? {
+      rememberLoginStatus: snapshot.rememberSupported === false ? 'unavailable' : snapshot.restoring === true ? 'checking'
+        : snapshot.remembered === true ? 'stored' : 'not-stored',
+    } : {}),
+  }
 }
 
 /**

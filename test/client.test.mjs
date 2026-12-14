@@ -3,14 +3,15 @@
  *
  * The bundle is a plain-JS lazy factory for `window.__ModuleLoader__`, so these
  * tests install that global, import the file as a side effect, and exercise the
- * factory's pure helpers through its `__test` surface. Nothing here renders the
- * panel, touches the network, or needs the DSH runtime:
+ * factory through its `__test` surface. The Panel wiring tests drive hooks,
+ * buttons and poll callbacks without a DOM, network or DSH runtime:
  *
  *   node --test test/client.test.mjs
  */
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { setImmediate as flushPromises } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import test from 'node:test'
@@ -155,6 +156,352 @@ test('sign-in and sign-out carry only the connection id', async () => {
     { action: 'sign-out', id: 'work' },
     { action: 'cancel', id: 'work' },
   ])
+})
+
+const authorizationUrl = 'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/oauth2/v2.0/authorize?state=fixture'
+const signInWaiting = { work: { pending: true } }
+const signInReady = { work: { pending: true, authorizationUrl } }
+const NO_WARNING = () => assert.fail('no open warning expected')
+
+function signInSnapshot(accounts) {
+  return { ok: true, value: { revision: 'fixture', connections: [], accounts } }
+}
+
+function mockOpen(t, launch) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'open')
+  const calls = []
+  Object.defineProperty(globalThis, 'open', {
+    configurable: true,
+    value: (...args) => {
+      calls.push(args)
+      return launch(...args)
+    },
+  })
+  t.after(() => {
+    if (previous === undefined) delete globalThis.open
+    else Object.defineProperty(globalThis, 'open', previous)
+  })
+  return calls
+}
+
+/** Run the actual Panel and commit its queued effects between test interactions. */
+function mountPanel(t, call) {
+  const hooks = []
+  const timers = new Map()
+  let timerId = 0
+  let index = 0
+  let effects = []
+  let tree
+  const react = {
+    ...reactStub,
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useState(initial) {
+      const slot = index++
+      const state = hooks[slot] ??= { value: typeof initial === 'function' ? initial() : initial }
+      return [state.value, next => { state.value = typeof next === 'function' ? next(state.value) : next }]
+    },
+    useRef(initial) {
+      return hooks[index++] ??= { current: initial }
+    },
+    useEffect(effect, deps) {
+      const slot = index++
+      const old = hooks[slot]
+      if (old?.deps.length === deps.length && deps.every((value, i) => Object.is(value, old.deps[i]))) return
+      effects.push(() => {
+        old?.cleanup?.()
+        hooks[slot] = { deps, cleanup: effect() }
+      })
+    },
+  }
+  const { Panel } = registration.factory(() => react).__test
+  t.mock.method(globalThis, 'setTimeout', callback => {
+    timers.set(++timerId, callback)
+    return timerId
+  })
+  t.mock.method(globalThis, 'clearTimeout', id => { timers.delete(id) })
+  t.after(() => { for (const hook of hooks) hook?.cleanup?.() })
+
+  function* elements(value) {
+    if (Array.isArray(value)) {
+      for (const item of value) yield* elements(item)
+    } else if (value?.children) {
+      yield value
+      yield* elements(value.children)
+    }
+  }
+
+  return {
+    commit() {
+      index = 0
+      effects = []
+      tree = Panel({ allowed: true, call, t: key => T.STRINGS.en[key] })
+      for (const run of effects) run()
+    },
+    button(label) {
+      return [...elements(tree)].find(node => node.type === 'button'
+        && (node.children.includes(label) || node.props?.['aria-label'] === label))
+    },
+    checkbox(label) {
+      const nodes = [...elements(tree)]
+      const owner = nodes.find(node => node.type === 'label' && node.children.some(child => child?.children?.includes(label)))
+      return nodes.find(node => node.type === 'input' && node.props.id === owner?.props.htmlFor)
+    },
+    hasCopy(message) {
+      return [...elements(tree)].some(node => node.children.includes(message))
+    },
+    click(label) {
+      const button = this.button(label)
+      assert.ok(button && !button.props.disabled, `expected enabled button: ${label}`)
+      button.props.onClick()
+    },
+    poll() {
+      assert.equal(timers.size, 1, 'the Panel must schedule exactly one pending read')
+      const [[id, tick]] = timers
+      timers.delete(id)
+      return tick()
+    },
+  }
+}
+
+function pendingSignInPanel(t, { readPending, cancel }) {
+  const requests = []
+  const snapshot = account => ({ ok: true, value: {
+    revision: 'fixture',
+    connections: [{ id: 'work', name: 'Work gateway', clientId: '22222222-2222-2222-2222-222222222222', models: [] }],
+    accounts: { work: { configured: true, ...account } },
+  } })
+  const panel = mountPanel(t, async (action, input) => {
+    requests.push({ action, ...input })
+    if (action === 'read') return requests.length === 1 ? snapshot({ pending: false }) : readPending(snapshot)
+    if (action === 'sign-in') return snapshot({ pending: true })
+    if (action === 'cancel') return cancel(snapshot)
+    assert.fail(`unexpected action: ${action}`)
+  })
+  return { panel, requests }
+}
+
+test('Panel opens the authorization URL exactly once across repeated polling reads', async t => {
+  const calls = mockOpen(t, () => ({}))
+  const { panel, requests } = pendingSignInPanel(t, { readPending: snapshot => snapshot(signInReady.work) })
+  panel.commit()
+  await flushPromises()
+  panel.commit()
+  panel.click('Work gateway')
+  panel.commit()
+  panel.click(T.STRINGS.en.signIn)
+  await flushPromises()
+  panel.commit()
+  assert.equal(calls.length, 0, 'the sign-in reply has no authorization URL')
+
+  await panel.poll()
+  panel.commit()
+  assert.ok(panel.button(T.STRINGS.en.reopenSignIn), 'the polled URL reached the account controls')
+  assert.deepEqual(calls, [[authorizationUrl, '_blank', 'noopener,noreferrer']])
+  await panel.poll()
+  panel.commit()
+  assert.equal(calls.length, 1)
+  assert.deepEqual(requests, [{ action: 'read' }, { action: 'sign-in', id: 'work' }, { action: 'read' }, { action: 'read' }])
+})
+
+test('Panel cancellation disarms an in-flight poll before the cancel RPC settles', async t => {
+  const calls = mockOpen(t, () => ({}))
+  const readReply = Promise.withResolvers()
+  const cancelReply = Promise.withResolvers()
+  const { panel, requests } = pendingSignInPanel(t, {
+    readPending: async snapshot => snapshot(await readReply.promise),
+    cancel: async snapshot => snapshot(await cancelReply.promise),
+  })
+  panel.commit()
+  await flushPromises()
+  panel.commit()
+  panel.click('Work gateway')
+  panel.commit()
+  panel.click(T.STRINGS.en.signIn)
+  await flushPromises()
+  panel.commit()
+
+  const read = panel.poll()
+  panel.click(T.STRINGS.en.cancelSignIn)
+  // Deliver the read before committing cancellation, so its effect is still active.
+  readReply.resolve(signInReady.work)
+  await read
+  panel.commit()
+  assert.ok(panel.button(T.STRINGS.en.reopenSignIn), 'the in-flight read reached the account controls')
+  assert.equal(calls.length, 0, 'the cancel click already disarmed automatic opening')
+
+  cancelReply.resolve({ pending: false })
+  await flushPromises()
+  panel.commit()
+  assert.ok(panel.button(T.STRINGS.en.signIn))
+  assert.equal(calls.length, 0)
+  assert.deepEqual(requests, [{ action: 'read' }, { action: 'sign-in', id: 'work' }, { action: 'read' }, { action: 'cancel', id: 'work' }])
+})
+
+test('Panel only enables available per-gateway opt-in and does not confirm a failed clear', async t => {
+  const copy = T.STRINGS.en
+  const requests = []
+  const clientId = '22222222-2222-4222-8222-222222222222'
+  const enabled = { configured: true, rememberLoginAvailable: true }
+  let optedIn = false
+  const panel = mountPanel(t, async (action, input) => {
+    requests.push({ action, ...input })
+    if (action === 'remember-login' && !input.enabled) return { ok: false, error: { code: 'remember-login-clear-failed' } }
+    if (action === 'remember-login') optedIn = true
+    else assert.equal(action, 'read')
+    return { ok: true, value: {
+      revision: optedIn ? 'new' : 'initial',
+      accounts: { work: { ...enabled, ...(optedIn ? { rememberLoginStatus: 'not-stored' } : {}) }, old: { configured: true } },
+      connections: [
+        { id: 'work', name: 'Work gateway', clientId, models: [], ...(optedIn ? { rememberLogin: true } : {}) },
+        { id: 'old', name: 'Old Desktop', clientId, models: [] },
+      ],
+    } }
+  })
+  panel.commit()
+  await flushPromises()
+  panel.commit()
+  panel.click('Old Desktop')
+  panel.commit()
+  assert.equal(panel.checkbox(copy.rememberLogin).props.disabled, true)
+  assert.equal(panel.hasCopy(copy.rememberLoginUnavailable), true)
+  assert.equal(panel.button(copy.signIn).props.disabled, false)
+  panel.click('Work gateway')
+  panel.commit()
+  assert.equal(panel.checkbox(copy.rememberLogin).props.checked, false)
+  assert.equal(panel.checkbox(copy.rememberLogin).props.disabled, false)
+  panel.checkbox(copy.rememberLogin).props.onChange({ target: { checked: true } })
+  await flushPromises()
+  panel.commit()
+  assert.equal(panel.checkbox(copy.rememberLogin).props.checked, true)
+  assert.equal(panel.hasCopy(copy.rememberNotStored), true)
+  assert.equal(panel.hasCopy(copy.rememberStored), false)
+  panel.checkbox(copy.rememberLogin).props.onChange({ target: { checked: false } })
+  await flushPromises()
+  panel.commit()
+  assert.equal(panel.checkbox(copy.rememberLogin).props.checked, true)
+  assert.equal(panel.hasCopy(copy.rememberLoginClearFailed), true)
+  assert.equal(panel.hasCopy(copy.rememberDisabled), false)
+  assert.deepEqual(requests, [{ action: 'read' },
+    { action: 'remember-login', id: 'work', enabled: true, revision: 'initial' },
+    { action: 'remember-login', id: 'work', enabled: false, revision: 'new' }])
+})
+
+test('an accepted sign-in click opens its URL once, even if it appears in repeated reads', async t => {
+  let focused = 0
+  const calls = mockOpen(t, () => ({ focus: () => { focused += 1 } }))
+  const attempts = new Map()
+  let accept
+  const signal = new AbortController().signal
+  const click = T.requestSignIn(attempts, 'work', async (action, input, requestSignal) => {
+    assert.equal(action, 'sign-in')
+    assert.deepEqual(input, { id: 'work' })
+    assert.equal(requestSignal, signal)
+    return new Promise(resolve => { accept = () => resolve(signInSnapshot(signInWaiting)) })
+  }, signal)
+  T.autoOpenSignIn(attempts, attempts.get('work'), signInReady, NO_WARNING)
+  assert.equal(calls.length, 0, 'a pending flow from before the Host accepts this click is ignored')
+  accept()
+  const { attempt, result } = await click
+  T.autoOpenSignIn(attempts, attempt, result.value.accounts, NO_WARNING)
+  T.autoOpenSignIn(attempts, attempt, { ...signInWaiting, other: signInReady.work }, NO_WARNING)
+  assert.equal(calls.length, 0, 'wait for this connection, not another pending account')
+  T.autoOpenSignIn(attempts, attempt, signInReady, NO_WARNING)
+  T.autoOpenSignIn(attempts, attempt, signInReady, NO_WARNING)
+
+  assert.deepEqual(calls, [[authorizationUrl, '_blank', 'noopener,noreferrer']])
+  assert.equal(focused, 1)
+})
+
+test('a cancelled sign-in never opens from a late read; a new click can still open once', async t => {
+  const calls = mockOpen(t, () => ({}))
+  const attempts = new Map()
+  const request = () => T.requestSignIn(attempts, 'work', async () => signInSnapshot(signInWaiting), new AbortController().signal)
+  const { attempt } = await request()
+  T.autoOpenSignIn(attempts, attempt, signInWaiting, NO_WARNING)
+  attempts.delete('work') // Cancel is disarmed before its RPC returns.
+  T.autoOpenSignIn(attempts, attempt, signInReady, NO_WARNING)
+  assert.equal(calls.length, 0)
+
+  const { attempt: retry } = await request()
+  T.autoOpenSignIn(attempts, attempt, signInReady, NO_WARNING)
+  assert.equal(calls.length, 0, 'a read from the cancelled click cannot consume the new click')
+  const retryUrl = authorizationUrl + '-retry'
+  const retryReady = { work: { pending: true, authorizationUrl: retryUrl } }
+  T.autoOpenSignIn(attempts, retry, retryReady, NO_WARNING)
+  T.autoOpenSignIn(attempts, retry, retryReady, NO_WARNING)
+  assert.deepEqual(calls.map(([url]) => url), [retryUrl])
+})
+
+test('sign-in clicks on two connections can each open their own URL once', async t => {
+  const calls = mockOpen(t, () => ({}))
+  const attempts = new Map()
+  const request = id => T.requestSignIn(attempts, id, async () => signInSnapshot({ [id]: { pending: true } }), new AbortController().signal)
+  const { attempt: work } = await request('work')
+  const { attempt: other } = await request('other')
+  const otherUrl = authorizationUrl + '-other'
+  const both = { ...signInReady, other: { pending: true, authorizationUrl: otherUrl } }
+  for (const attempt of [work, other, work, other]) T.autoOpenSignIn(attempts, attempt, both, NO_WARNING)
+  assert.deepEqual(calls.map(([url]) => url), [authorizationUrl, otherUrl])
+})
+
+test('a finished sign-in or a manual open disarms the original automatic open', t => {
+  const calls = mockOpen(t, () => ({}))
+  const timedOut = { id: 'work', accepted: true }
+  const attempts = new Map([['work', timedOut]])
+  T.autoOpenSignIn(attempts, timedOut, signInWaiting, NO_WARNING)
+  T.autoOpenSignIn(attempts, timedOut, { work: { pending: false, error: 'fixture timeout' } }, NO_WARNING)
+  T.autoOpenSignIn(attempts, timedOut, signInReady, NO_WARNING)
+  assert.equal(calls.length, 0)
+
+  const manual = { id: 'work', accepted: true }
+  attempts.set('work', manual)
+  attempts.delete('work')
+  assert.equal(T.openAuthorization(authorizationUrl), 'opened')
+  T.autoOpenSignIn(attempts, manual, signInReady, NO_WARNING)
+  assert.equal(calls.length, 1, 'only the manual open reaches window.open')
+})
+
+for (const result of [null, undefined]) {
+  test(`an unconfirmed open (${result}) shows retry instructions and keeps the reopen button`, t => {
+    const handedOff = []
+    const calls = mockOpen(t, url => {
+      handedOff.push(url) // Desktop can hand off externally without returning a window.
+      return result
+    })
+    const warnings = []
+    const attempt = { id: 'work', accepted: true }
+    const attempts = new Map([['work', attempt]])
+    const onUnconfirmed = id => warnings.push(id)
+    T.autoOpenSignIn(attempts, attempt, signInReady, onUnconfirmed)
+    T.autoOpenSignIn(attempts, attempt, signInReady, onUnconfirmed)
+    assert.equal(calls.length, 1, 'a nullish return must not trigger a second automatic open')
+    assert.deepEqual(handedOff, [authorizationUrl])
+    assert.deepEqual(warnings, ['work'])
+    for (const language of ['en', 'zh']) {
+      const dictionary = T.STRINGS[language]
+      const copy = T.signInPageCopy(true, warnings.includes('work'), key => dictionary[key])
+      assert.equal(copy.button, dictionary.reopenSignIn)
+      assert.equal(copy.warning, dictionary.signInOpenUnconfirmed)
+      assert.ok(copy.warning.includes(copy.button), 'the warning points to the available button')
+    }
+  })
+}
+
+test('authorization opens only the existing Microsoft allowlist, even when automatic', t => {
+  const calls = mockOpen(t, () => ({}))
+  for (const url of [
+    authorizationUrl.replace('https:', 'http:'),
+    authorizationUrl.replace('login.microsoftonline.com', 'example.invalid'),
+    authorizationUrl.replace('login.microsoftonline.com', 'login.microsoftonline.com:1234'),
+    authorizationUrl.replace('https://', 'https://fixture:fixture@'),
+    authorizationUrl + '#fixture',
+    authorizationUrl.replace('/authorize?', '/other?'),
+    'not a URL',
+  ]) {
+    const attempt = { id: 'work', accepted: true }
+    T.autoOpenSignIn(new Map([['work', attempt]]), attempt, { work: { pending: true, authorizationUrl: url } }, NO_WARNING)
+  }
+  assert.deepEqual(calls, [])
 })
 
 test('a failure envelope keeps only the recognized code and discards diagnostic details', async () => {

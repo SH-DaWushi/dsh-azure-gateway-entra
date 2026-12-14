@@ -23,12 +23,13 @@
  *   ctx.connection.rpc.call('/azure-gateway-entra', 'configure', payload, signal)
  *
  * `payload` is `{ action, ...input }` with `action` one of read, save, import,
- * export, sign-in, sign-out, cancel. The carrier answers
+ * export, remember-login, sign-in, sign-out, cancel. The carrier answers
  * `{ ok: true, value }` or `{ ok: false, error: { code, message, details } }`.
  * Only recognized error codes become localized UI messages. Free-form
  * error messages and details never reach the panel.
  *
- * Security: tokens live in Host memory only. The sign-in URL stays in component
+ * Security: access tokens live in Host memory only; refresh credentials can be
+ * saved by Windows on this device only after opt-in. The sign-in URL stays in component
  * state and is opened only by an explicit click; nothing is written to browser
  * storage. An export carries no tokens, but it does carry tenant, client and
  * gateway identity, so the UI labels it private configuration.
@@ -90,7 +91,7 @@ window.__ModuleLoader__.load({
         gatewayPinned: 'To change the tenant, application, or endpoint of a saved gateway, add a new gateway.',
         intro: 'Named gateway connections, their Microsoft Entra sign-in, and the models each one exposes.',
         capabilityHint: 'Capabilities are declarations, not guesses: mark tool support, sampling and reasoning values only after verifying the route behind the alias.',
-        securityHint: 'Management and sign-in work only in the packaged DSH desktop client on this machine. Tokens stay in this DSH instance\'s memory and are never exported.',
+        securityHint: 'Management and sign-in work only in the packaged DSH desktop client on this machine. By default, credentials stay in memory for this DSH session. Sign-in credentials are never exported.',
         desktopOnly: 'This panel configures a local desktop sign-in, so it works only in the packaged DSH desktop client. Open the same page there to manage connections.',
         loading: 'Loading the saved connections…',
         loadFailed: 'Could not read the saved connections.',
@@ -102,7 +103,7 @@ window.__ModuleLoader__.load({
         dirty: 'Unsaved changes',
         saved: 'Saved.',
         saveNeedsFix: '{count} field(s) need attention before this can be saved.',
-        reloginNote: 'Saving remounts this plugin, which can clear the current Entra sign-in. Sign in again after saving.',
+        reloginNote: 'Saving reloads the plugin. You may need to sign in again if this gateway has no saved sign-in.',
         conflict: 'This configuration changed elsewhere. Reload it, then re-apply your edits.',
         unavailable: 'Configuration is available only in the packaged DSH desktop client.',
         transport: 'Could not reach the DSH host. Check that the app is still running.',
@@ -114,6 +115,19 @@ window.__ModuleLoader__.load({
         saveFailed: 'DSH did not save the edit. Reload the settings and try again.',
         connectionUnavailable: 'Save and enable this connection before signing in.',
         signOutFailed: 'Could not sign out of this connection.',
+        rememberLogin: 'Remember sign-in on this device',
+        rememberOff: 'Off. Signing in only lasts for this DSH session.',
+        rememberLoginUnavailable: 'Windows-protected storage is unavailable. Sign-in lasts only for this DSH session.',
+        rememberUnavailableOn: 'This option is on, but Windows-protected storage is unavailable. The current DSH session cannot restore a saved sign-in.',
+        rememberChecking: 'Checking for a saved sign-in…',
+        rememberNotStored: 'On, but there is no confirmed saved sign-in. Sign in again to let Windows save it.',
+        rememberStored: 'Windows saved the credential for this gateway. You may still need to sign in again if Microsoft Entra requires it.',
+        rememberDraft: 'Save or revert your other edits first.',
+        rememberEnabled: 'Remember sign-in is on for this gateway. Sign in to create a saved sign-in.',
+        rememberDisabled: 'Remember sign-in is off and the saved sign-in for this gateway was cleared.',
+        rememberLoginClearFailed: 'Could not clear the saved sign-in. Remember sign-in was not turned off.',
+        rememberLoginChangeRequired: 'Use the Remember sign-in switch first. Turn it off before disabling, deleting, or changing the account or address of a remembered gateway.',
+        rememberLoginBusy: 'Wait for the current settings change to finish.',
         signInPending: 'This connection is already waiting for sign-in.',
         alreadySignedIn: 'Sign out before switching accounts.',
         notFound: 'This host does not offer the Azure gateway settings channel.',
@@ -190,12 +204,13 @@ window.__ModuleLoader__.load({
         cancelSignIn: 'Cancel sign-in',
         openSignIn: 'Open Microsoft sign-in',
         reopenSignIn: 'Reopen sign-in page',
+        signInOpenUnconfirmed: 'Could not confirm that the sign-in page opened automatically. If it did not open, select “Reopen sign-in page”.',
         requestSignIn: 'Requesting the Microsoft sign-in address…',
         signingIn: 'Waiting for Microsoft sign-in in the browser…',
         signedOut: 'Signed out on this device.',
         accountError: 'Microsoft Entra sign-in did not complete. Try again.',
         tenantMismatch: 'The signed-in tenant differs from the configured tenant.',
-        perDeviceNote: 'Sign-in state is never exported: each device signs in on its own.',
+        perDeviceNote: 'The Remember sign-in setting and saved sign-ins are not exported or imported. Each device signs in on its own.',
         importExport: 'Import / export',
         importTitle: 'Import a configuration',
         importHint: 'Paste a JSON file exported from another device. Importing only adds connections; an id that already exists makes the whole import fail, and nothing is overwritten.',
@@ -238,7 +253,7 @@ window.__ModuleLoader__.load({
         gatewayPinned: '如需更改已保存网关的租户、应用或地址，请新增网关。',
         intro: '按名称管理网关连接、对应的 Microsoft Entra 登录状态，以及每个连接提供的模型。',
         capabilityHint: '能力是声明而非猜测：只有在核实别名背后的实际路由后，才标注工具调用、采样和思考档位。',
-        securityHint: '管理与登录仅在已打包的 DSH 桌面客户端、且在本机可用。令牌只保存在本 DSH 实例的内存中，且从不导出。',
+        securityHint: '管理与登录仅在本机的 DSH 桌面客户端可用。默认只在内存中保留本次 DSH 会话的登录，登录凭据不会导出。',
         desktopOnly: '此面板配置的是本机桌面登录，因此只在已打包的 DSH 桌面客户端中可用。请在桌面客户端中打开同一页面来管理连接。',
         loading: '正在读取已保存的连接…',
         loadFailed: '无法读取已保存的连接。',
@@ -250,7 +265,7 @@ window.__ModuleLoader__.load({
         dirty: '有未保存的修改',
         saved: '已保存。',
         saveNeedsFix: '有 {count} 处需要修正后才能保存。',
-        reloginNote: '保存会重新挂载本插件，当前 Entra 登录可能被清除。保存后请重新登录。',
+        reloginNote: '保存会重新加载插件。没有已保存登录的网关可能需要重新登录。',
         conflict: '配置已在别处修改。请先重新读取，再重新应用你的修改。',
         unavailable: '此配置仅在已打包的 DSH 桌面客户端可用。',
         transport: '无法连接到 DSH 主机，请确认应用仍在运行。',
@@ -262,6 +277,19 @@ window.__ModuleLoader__.load({
         saveFailed: 'DSH 未能保存修改。请重新读取设置后再试。',
         connectionUnavailable: '请先保存并启用该连接，再登录。',
         signOutFailed: '无法退出该连接的登录。',
+        rememberLogin: '在本设备记住登录',
+        rememberOff: '已关闭。登录只在本次 DSH 会话中保留。',
+        rememberLoginUnavailable: 'Windows 受保护的存储不可用。登录只在本次 DSH 会话中保留。',
+        rememberUnavailableOn: '此选项已开启，但 Windows 受保护的存储不可用。本次 DSH 会话无法恢复已保存的登录。',
+        rememberChecking: '正在检查已保存的登录…',
+        rememberNotStored: '已开启，但尚未确认有已保存的登录。请重新登录，让 Windows 保存凭据。',
+        rememberStored: 'Windows 已保存此网关的登录凭据。如果 Microsoft Entra 要求验证，仍需重新登录。',
+        rememberDraft: '请先保存或撤销其他修改。',
+        rememberEnabled: '已为此网关开启记住登录。请登录以保存凭据。',
+        rememberDisabled: '已关闭记住登录，并清除了此网关已保存的登录。',
+        rememberLoginClearFailed: '未能清除已保存的登录；记住登录未关闭。',
+        rememberLoginChangeRequired: '请先使用「在本设备记住登录」开关。停用、删除已记住登录的网关或修改其账号或地址前，请先关闭此选项。',
+        rememberLoginBusy: '请等待当前设置操作完成。',
         signInPending: '该连接已在等待登录。',
         alreadySignedIn: '如需切换账号，请先退出登录。',
         notFound: '该主机未提供 Azure 网关设置通道。',
@@ -338,12 +366,13 @@ window.__ModuleLoader__.load({
         cancelSignIn: '取消登录',
         openSignIn: '打开微软登录页面',
         reopenSignIn: '重新打开登录页面',
+        signInOpenUnconfirmed: '无法确认登录页面是否已自动打开。如果浏览器没有打开登录页面，请点击“重新打开登录页面”。',
         requestSignIn: '正在获取微软登录地址…',
         signingIn: '正在等待浏览器中的 Microsoft 登录…',
         signedOut: '已在本设备退出登录。',
         accountError: 'Microsoft Entra 登录未完成，请重试。',
         tenantMismatch: '登录的租户与配置的租户不一致。',
-        perDeviceNote: '登录状态不会被导出：每台设备都需要单独登录。',
+        perDeviceNote: '记住登录的设置与已保存的登录都不会导出或导入。每台设备需单独登录。',
         importExport: '导入 / 导出',
         importTitle: '导入配置',
         importHint: '粘贴从另一台设备导出的 JSON。导入只会新增连接；ID 已存在时整次导入失败，不会覆盖任何已有连接。',
@@ -533,6 +562,69 @@ window.__ModuleLoader__.load({
       return isRecord(account) ? account : null
     }
 
+    function rememberLoginView(connection, account) {
+      const checked = connection.rememberLogin === true
+      const available = account?.rememberLoginAvailable === true
+      const status = account?.rememberLoginStatus
+      if (account?.configured === false) {
+        return { checked, canToggle: connection.persisted === true && checked, copy: 'connectionUnavailable' }
+      }
+      const onCopy = !available || status === 'unavailable' ? 'rememberUnavailableOn'
+        : status === 'checking' ? 'rememberChecking' : status === 'stored' ? 'rememberStored' : 'rememberNotStored'
+      return { checked, canToggle: connection.persisted === true && (checked || available),
+        copy: checked ? onCopy : available ? 'rememberOff' : 'rememberLoginUnavailable' }
+    }
+
+    function openAuthorization(url) {
+      let parsed
+      try { parsed = new URL(String(url)) } catch { return 'invalid' }
+      if (parsed.protocol !== 'https:' || parsed.hostname !== SIGN_IN_HOST || parsed.port !== ''
+        || parsed.username || parsed.password || parsed.hash
+        || !/^\/[0-9a-f-]{36}\/oauth2\/v2\.0\/authorize$/i.test(parsed.pathname)) return 'invalid'
+      let opened
+      try { opened = globalThis.open(parsed.href, '_blank', 'noopener,noreferrer') } catch { return 'unconfirmed' }
+      // The desktop shell can forward the URL externally without returning a window.
+      if (opened == null) return 'unconfirmed'
+      try {
+        if (typeof opened.focus === 'function') opened.focus()
+      } catch {
+        // The window opened even if it cannot be focused from this page.
+      }
+      return 'opened'
+    }
+
+    async function requestSignIn(attempts, connectionId, call, signal) {
+      const attempt = { id: connectionId, accepted: false }
+      attempts.set(connectionId, attempt)
+      const result = await call('sign-in', { id: connectionId }, signal)
+      if (attempts.get(connectionId) === attempt) {
+        if (!signal.aborted && result.ok && isSnapshot(result.value)) attempt.accepted = true
+        else attempts.delete(connectionId)
+      }
+      return { result, attempt }
+    }
+
+    /** A snapshot may only consume the accepted click it was requested for. */
+    function autoOpenSignIn(attempts, attempt, accounts, onUnconfirmed) {
+      if (!attempt.accepted || attempts.get(attempt.id) !== attempt) return
+      const account = accounts[attempt.id]
+      if (account?.pending !== true) {
+        attempts.delete(attempt.id)
+        return
+      }
+      const url = account.authorizationUrl
+      if (typeof url !== 'string' || url === '') return
+      attempts.delete(attempt.id)
+      if (openAuthorization(url) === 'unconfirmed') onUnconfirmed(attempt.id)
+    }
+
+    function signInPageCopy(waiting, unconfirmed, t) {
+      return {
+        button: t(waiting && !unconfirmed ? 'openSignIn' : 'reopenSignIn'),
+        warning: unconfirmed ? t('signInOpenUnconfirmed') : null,
+      }
+    }
+
     function shortList(values) {
       const joined = values.join(', ')
       return joined.length > 300 ? joined.slice(0, 297) + '…' : joined
@@ -550,6 +642,15 @@ window.__ModuleLoader__.load({
 
     function pathConnection(connectionKey, field) {
       return connectionKey + '.c.' + field
+    }
+
+    /** Field name to locale key, so a validation summary can name the field it means. */
+    const FIELD_LABELS = {
+      id: 'connectionId', name: 'name', tenantId: 'tenantId', clientId: 'clientId',
+      expectedUsername: 'expectedUsername', endpoint: 'endpoint', redirectHost: 'redirectHost',
+      redirectPort: 'redirectPort', redirectPath: 'redirectPath', models: 'models', alias: 'modelAlias',
+      efforts: 'reasoningEfforts', defaultEffort: 'defaultEffort', contextWindow: 'contextWindow',
+      maxOutputTokens: 'maxOutputTokens', stopSupport: 'stopSupport',
     }
 
     function pathModel(connectionKey, modelKey, field) {
@@ -597,6 +698,7 @@ window.__ModuleLoader__.load({
         id: textOf(source.id),
         name: textOf(source.name),
         enabled: source.enabled !== false,
+        rememberLogin: source.rememberLogin === true,
         tenantId: textOf(source.tenantId),
         clientId: textOf(source.clientId),
         expectedUsername: textOf(source.expectedUsername),
@@ -624,9 +726,22 @@ window.__ModuleLoader__.load({
 
     function blankConnection() {
       return {
-        key: nextKey(), id: '', name: '', enabled: true, tenantId: '', clientId: '', expectedUsername: '',
+        key: nextKey(), id: '', name: '', enabled: true, rememberLogin: false, tenantId: '', clientId: '', expectedUsername: '',
         endpoint: '', redirectHost: 'localhost', redirectPort: '0', redirectPath: '/', models: [blankModel()],
       }
+    }
+
+    /**
+     * A connection to add while the panel is in its native-auth mode.
+     *
+     * Models live in Model Providers there and the panel hides their editor, so a
+     * drafted model would be an unfixable validation failure. Reusing an existing
+     * ID keeps its stored models; a new ID starts with none, which the Host keeps
+     * for continuity with the routes the standalone adapter already serves.
+     */
+    function blankConnectionFor(nativeAuth) {
+      const blank = blankConnection()
+      return nativeAuth ? { ...blank, models: [] } : blank
     }
 
     /**
@@ -824,7 +939,8 @@ window.__ModuleLoader__.load({
       if (parsed.version !== PORTABLE_VERSION) return { ok: false, reason: 'version' }
       const ids = []
       for (const entry of parsed.connections) {
-        if (!isRecord(entry) || typeof entry.id !== 'string' || !SLUG.test(entry.id)) return { ok: false, reason: 'invalid' }
+        if (!isRecord(entry) || typeof entry.id !== 'string' || !SLUG.test(entry.id)
+            || Object.prototype.hasOwnProperty.call(entry, 'rememberLogin')) return { ok: false, reason: 'invalid' }
         ids.push(entry.id)
       }
       const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index)
@@ -860,6 +976,10 @@ window.__ModuleLoader__.load({
       'save-failed': 'saveFailed',
       'connection-unavailable': 'connectionUnavailable',
       'sign-out-failed': 'signOutFailed',
+      'remember-login-unavailable': 'rememberLoginUnavailable',
+      'remember-login-clear-failed': 'rememberLoginClearFailed',
+      'remember-login-change-required': 'rememberLoginChangeRequired',
+      'remember-login-busy': 'rememberLoginBusy',
       'sign-in-pending': 'signInPending',
       'already-signed-in': 'alreadySignedIn',
       'not-found': 'notFound',
@@ -966,15 +1086,16 @@ window.__ModuleLoader__.load({
       const invalid = options.issue !== undefined
       const note = invalid
         ? h('span', { className: 'age-err', id: id + '-issue' }, options.issue)
-        : (options.hint === undefined ? null : h('span', { className: 'age-hint' }, options.hint))
+        : (options.hint === undefined ? null : h('span', { className: 'age-hint', id: id + '-hint' }, options.hint))
       return h('span', { className: 'age-field' },
         h('label', { className: invalid ? 'age-check age-check-invalid' : 'age-check', htmlFor: id },
           h('input', {
             id,
             type: 'checkbox',
             checked: options.checked === true,
+            disabled: options.disabled === true,
             'aria-invalid': invalid ? 'true' : undefined,
-            'aria-describedby': invalid ? id + '-issue' : undefined,
+            'aria-describedby': invalid ? id + '-issue' : options.hint === undefined ? undefined : id + '-hint',
             onChange: event => options.onChange(event.target.checked),
           }),
           h('span', null, options.label)),
@@ -1001,6 +1122,7 @@ window.__ModuleLoader__.load({
       const [failure, setFailure] = React.useState(null)
       const [busy, setBusy] = React.useState('')
       const [waiting, setWaiting] = React.useState('')
+      const [unconfirmedSignIns, setUnconfirmedSignIns] = React.useState(() => new Set())
       const [notice, setNotice] = React.useState(null)
       const [issues, setIssues] = React.useState(null)
       const [openKey, setOpenKey] = React.useState('')
@@ -1016,6 +1138,7 @@ window.__ModuleLoader__.load({
 
       const rootRef = React.useRef(null)
       const abortRef = React.useRef(null)
+      const autoOpenRef = React.useRef(new Map())
       const draftRef = React.useRef(null)
       draftRef.current = draft
       // Referenced so a locale switch re-renders even when `t` reads the active
@@ -1054,25 +1177,43 @@ window.__ModuleLoader__.load({
        * draft were built on the newer configuration. A differing revision is
        * recorded as `externalChange` instead, and the user has to reload.
        */
-      const applyAccounts = next => {
+      const applyAccounts = (next, attempts = []) => {
         const update = accountUpdate(draftRef.current?.revision, next)
-        if (update.kind === 'conflict') setExternalChange(true)
+        if (update.kind === 'conflict') {
+          autoOpenRef.current.clear()
+          setExternalChange(true)
+        }
         if (update.kind === 'accounts') {
           setServer(previous => previous === null ? previous : { ...previous, accounts: update.accounts })
+          setUnconfirmedSignIns(previous => {
+            const pending = [...previous].filter(id => update.accounts[id]?.pending === true)
+            return pending.length === previous.size ? previous : new Set(pending)
+          })
+          for (const attempt of attempts) {
+            autoOpenSignIn(autoOpenRef.current, attempt, update.accounts, id => {
+              setUnconfirmedSignIns(previous => new Set([...previous, id]))
+            })
+          }
         }
       }
 
       /** Apply one complete Host snapshot; this is the only path that moves the draft's revision. */
-      const applyComplete = next => {
+      const applyComplete = (next, expandConnectionId) => {
         const revision = revisionOf(next)
         if (!isSnapshot(next) || revision === '') return false
+        if (draftRef.current?.revision !== revision) {
+          autoOpenRef.current.clear()
+          setUnconfirmedSignIns(new Set())
+        }
         setServer({
           revision,
           connections: Array.isArray(next.connections) ? next.connections : [],
           accounts: accountsOf(next),
           nativeAuth: next.nativeAuth === true,
         })
-        setDraft(draftFromValue(next))
+        const nextDraft = draftFromValue(next)
+        setDraft(nextDraft)
+        if (expandConnectionId !== undefined) setOpenKey(nextDraft.connections.find(item => item.id === expandConnectionId)?.key ?? '')
         setIssues(null)
         setDirty(false)
         setExternalChange(false)
@@ -1118,12 +1259,12 @@ window.__ModuleLoader__.load({
 
       const connections = draft === null ? [] : draft.connections
       const accounts = accountsOf(server)
-      const saving = busy === 'save' || busy === 'import' || busy === 'reload'
+      const saving = busy === 'save' || busy === 'import' || busy === 'reload' || busy === 'remember-login'
 
-      // Poll only while a sign-in is in flight; nothing else is polled. The
-      // pending reads let the sign-in URL appear even when the `sign-in` call
-      // itself keeps running until the browser flow ends.
-      const pendingIds = Object.keys(accounts).filter(id => isRecord(accounts[id]) && accounts[id].pending === true)
+      // Poll only while interactive sign-in or protected-store restoration is in flight.
+      // The pending reads also let the sign-in URL appear before the browser flow ends.
+      const pendingIds = Object.keys(accounts).filter(id => isRecord(accounts[id])
+        && (accounts[id].pending === true || accounts[id].rememberLoginStatus === 'checking'))
       const pollKey = (waiting === '' ? '' : 'w:' + waiting) + '|' + pendingIds.join(',')
       const liveRef = React.useRef({})
       liveRef.current = { call, applyAccounts }
@@ -1135,9 +1276,10 @@ window.__ModuleLoader__.load({
         const tick = async () => {
           if (!active) return
           const current = liveRef.current
+          const attempts = [...autoOpenRef.current.values()].filter(attempt => attempt.accepted)
           const result = await current.call('read', {}, controller.signal)
           if (!active) return
-          if (result.ok) current.applyAccounts(result.value)
+          if (result.ok) current.applyAccounts(result.value, attempts)
           timer = setTimeout(tick, PENDING_POLL_MS)
         }
         timer = setTimeout(tick, PENDING_POLL_MS)
@@ -1150,6 +1292,7 @@ window.__ModuleLoader__.load({
 
       // Abort any in-flight request when the panel unmounts.
       React.useEffect(() => () => {
+        autoOpenRef.current.clear()
         if (abortRef.current !== null) abortRef.current.abort()
       }, [])
 
@@ -1192,7 +1335,7 @@ window.__ModuleLoader__.load({
       }
 
       const addConnection = () => {
-        const connection = blankConnection()
+        const connection = blankConnectionFor(server !== null && server.nativeAuth === true)
         setDraft(previous => previous === null ? previous : { ...previous, connections: [...previous.connections, connection] })
         setOpenKey(connection.key)
         setDirty(true)
@@ -1261,7 +1404,7 @@ window.__ModuleLoader__.load({
           setOpenKey(Object.keys(found)[0].split('.')[0])
           setIssues(found)
           setFocusTick(value => value + 1)
-          setNotice({ kind: 'error', text: t('saveNeedsFix', { count: Object.keys(found).length }) })
+          setNotice({ kind: 'error', text: t('saveNeedsFix', { count: Object.keys(found).length }) + ' ' + issueSummary(found) })
           return
         }
         setIssues(null)
@@ -1274,31 +1417,68 @@ window.__ModuleLoader__.load({
         if (controller.signal.aborted) return
         setBusy('')
         if (!result.ok) {
-          if (result.error.code === 'conflict') setExternalChange(true)
+          if (result.error.code === 'conflict') {
+            autoOpenRef.current.clear()
+            setExternalChange(true)
+          }
           if (result.error.code !== 'aborted') setNotice({ kind: 'error', text: errorCopy(result.error, t) })
           return
         }
         if (await acceptSnapshot(result.value)) setNotice({ kind: 'success', text: t('saved') })
       }
 
+      const clearUnconfirmedSignIn = id => {
+        setUnconfirmedSignIns(previous => previous.has(id) ? new Set([...previous].filter(value => value !== id)) : previous)
+      }
+
+      const setRememberLogin = async (connectionId, enabled) => {
+        if (draft === null || dirty || externalChange || busy !== '') return
+        setBusy('remember-login')
+        setNotice(null)
+        const controller = track()
+        try {
+          const result = await call('remember-login', { id: connectionId, enabled, revision: draft.revision }, controller.signal)
+          if (controller.signal.aborted) return
+          if (!result.ok) {
+            if (result.error.code === 'conflict') setExternalChange(true)
+            if (result.error.code !== 'aborted') setNotice({ kind: 'error', text: errorCopy(result.error, t) })
+            return
+          }
+          const saved = isSnapshot(result.value) ? result.value.connections.find(item => item?.id === connectionId) : undefined
+          if (!saved || (saved.rememberLogin === true) !== enabled || !applyComplete(result.value, connectionId)) {
+            setNotice({ kind: 'error', text: t('protocol') })
+            return
+          }
+          setNotice({ kind: 'success', text: t(enabled ? 'rememberEnabled' : 'rememberDisabled') })
+        } finally {
+          if (!controller.signal.aborted) setBusy('')
+        }
+      }
+
       const startSignIn = async connectionId => {
         setBusy('sign-in')
         setWaiting(connectionId)
+        clearUnconfirmedSignIn(connectionId)
         setNotice(null)
         const controller = track()
-        const result = await call('sign-in', { id: connectionId }, controller.signal)
+        const { result, attempt } = await requestSignIn(autoOpenRef.current, connectionId, call, controller.signal)
         if (controller.signal.aborted) return
         setBusy('')
         setWaiting('')
         if (!result.ok) {
-          if (result.error.code === 'conflict') setExternalChange(true)
+          if (result.error.code === 'conflict') {
+            autoOpenRef.current.clear()
+            setExternalChange(true)
+          }
           if (result.error.code !== 'aborted') setNotice({ kind: 'error', text: errorCopy(result.error, t) })
           return
         }
-        if (isSnapshot(result.value)) applyAccounts(result.value)
+        if (isSnapshot(result.value)) applyAccounts(result.value, [attempt])
       }
 
       const endSignIn = async (connectionId, action) => {
+        autoOpenRef.current.delete(connectionId)
+        clearUnconfirmedSignIn(connectionId)
         setBusy(action)
         setWaiting('')
         setNotice(null)
@@ -1314,17 +1494,9 @@ window.__ModuleLoader__.load({
         if (action === 'sign-out') setNotice({ kind: 'success', text: t('signedOut') })
       }
 
-      const openAuthorization = url => {
-        try {
-          const parsed = new URL(String(url))
-          if (parsed.protocol !== 'https:' || parsed.hostname !== SIGN_IN_HOST || parsed.port !== ''
-            || parsed.username || parsed.password || parsed.hash
-            || !/^\/[0-9a-f-]{36}\/oauth2\/v2\.0\/authorize$/i.test(parsed.pathname)) return
-          const opened = globalThis.open(parsed.href, '_blank', 'noopener,noreferrer')
-          if (opened && typeof opened.focus === 'function') opened.focus()
-        } catch {
-          // A malformed authorization URL is simply not opened.
-        }
+      const manuallyOpenSignIn = (connectionId, url) => {
+        autoOpenRef.current.delete(connectionId)
+        if (openAuthorization(url) === 'opened') clearUnconfirmedSignIn(connectionId)
       }
 
       /**
@@ -1430,6 +1602,18 @@ window.__ModuleLoader__.load({
         const key = issueFor(path)
         return key === undefined ? undefined : t(key)
       }
+      /**
+       * Name every outstanding problem, not just how many there are.
+       *
+       * A rendered field shows its own message beside it; a field the current mode
+       * hides has no such place, so the summary carries its label and message
+       * rather than leaving a bare count unexplained.
+       */
+      const issueSummary = found => Object.keys(found).map(path => {
+        const field = path.slice(path.lastIndexOf('.') + 1)
+        const key = FIELD_LABELS[field]
+        return (key === undefined || key === '' ? field : t(key)) + ' — ' + t(found[path])
+      }).join('；')
       const fieldId = (connection, modelKey, field) => uid + '-' + connection.key + '-' + (modelKey || 'c') + '-' + field
       const noticeClass = kind => kind === 'error' ? 'age-notice age-err'
         : kind === 'warn' ? 'age-notice age-warn'
@@ -1452,6 +1636,7 @@ window.__ModuleLoader__.load({
       }
 
       function renderAccount(connection, account) {
+        const connectionId = connection.id.trim()
         const configured = connection.clientId.trim() !== ''
         const pending = account !== null && account.pending === true
         const signedIn = account !== null && account.signedIn === true
@@ -1460,6 +1645,7 @@ window.__ModuleLoader__.load({
         const accountError = account !== null && !!account.error
         const accountTenant = account !== null ? textOf(account.tenantId) : ''
         const buttons = []
+        let signInWarning = null
         if (externalChange) {
           // Do not present a sign-in URL for a stale configuration.
         } else if (!connection.persisted || (account?.configured !== true && !pending && !signedIn)) {
@@ -1468,24 +1654,26 @@ window.__ModuleLoader__.load({
           buttons.push(h('span', { className: 'age-hint', key: 'configured' }, t('clientIdHint')))
         } else if (pending) {
           if (typeof authorizationUrl === 'string' && authorizationUrl !== '') {
+            const copy = signInPageCopy(waiting === connectionId, unconfirmedSignIns.has(connectionId), t)
+            signInWarning = copy.warning
             buttons.push(h('button', {
               type: 'button', key: 'open', className: 'age-btn age-btn-primary',
-              onClick: () => openAuthorization(authorizationUrl),
-            }, t(waiting !== '' ? 'openSignIn' : 'reopenSignIn')))
+              onClick: () => manuallyOpenSignIn(connectionId, authorizationUrl),
+            }, copy.button))
           }
           buttons.push(h('button', {
             type: 'button', key: 'cancel', className: 'age-btn', disabled: busy !== '',
-            onClick: () => { void endSignIn(connection.id.trim(), 'cancel') },
+            onClick: () => { void endSignIn(connectionId, 'cancel') },
           }, t('cancelSignIn')))
-        } else if (signedIn) {
+        } else if (signedIn || account?.rememberLoginStatus === 'stored') {
           buttons.push(h('button', {
             type: 'button', key: 'out', className: 'age-btn', disabled: busy !== '',
-            onClick: () => { void endSignIn(connection.id.trim(), 'sign-out') },
+            onClick: () => { void endSignIn(connectionId, 'sign-out') },
           }, t('signOut')))
         } else {
           buttons.push(h('button', {
             type: 'button', key: 'in', className: 'age-btn age-btn-primary', disabled: busy !== '',
-            onClick: () => { void startSignIn(connection.id.trim()) },
+            onClick: () => { void startSignIn(connectionId) },
           }, t('signIn')))
         }
         const mismatch = accountTenant !== '' && connection.tenantId.trim() !== ''
@@ -1495,12 +1683,24 @@ window.__ModuleLoader__.load({
           statusChip(account, connection),
           username === '' ? null : h('span', { className: 'age-id' }, t('signedInAs', { user: username })),
           h('div', { className: 'age-actions' }, buttons),
+          signInWarning === null ? null : h('p', { className: 'age-warn', role: 'alert' }, signInWarning),
           accountError ? h('p', { className: 'age-err', role: 'alert' }, t('accountError')) : null,
           mismatch ? h('p', { className: 'age-err', role: 'alert' }, t('tenantMismatch')) : null,
           pending && authorizationUrl === undefined
             ? h('p', { className: 'age-hint', role: 'status' }, t('signingIn'))
             : null,
         )
+      }
+
+      function renderRememberLogin(connection, account) {
+        if (!connection.persisted) return null
+        const view = rememberLoginView(connection, account)
+        return checkField({
+          id: fieldId(connection, null, 'remember-login'), label: t('rememberLogin'), checked: view.checked,
+          disabled: !view.canToggle || dirty || externalChange || busy !== '' || account?.pending === true,
+          hint: t(view.copy) + (dirty ? ' ' + t('rememberDraft') : ''),
+          onChange: enabled => { void setRememberLogin(connection.id, enabled) },
+        })
       }
 
       function renderModel(connection, model, index) {
@@ -1652,6 +1852,7 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'age-cardbody', id: bodyId, role: 'group', 'aria-labelledby': headId,
                 inert: saving ? true : undefined },
               renderAccount(connection, account),
+              renderRememberLogin(connection, account),
               h('div', { className: 'age-grid' },
                 textField({
                   id: fieldId(connection, null, 'id'), label: t('connectionId'), value: connection.id,
@@ -1830,7 +2031,10 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'age-btn', onClick: () => setConfirm(null) }, t('cancel'))))
             : null,
           externalChange ? h('p', { className: 'age-notice age-warn', role: 'alert' }, t('conflict')) : null,
-          issueCount > 0 ? h('p', { className: 'age-err', role: 'alert' }, t('saveNeedsFix', { count: issueCount })) : null,
+          issueCount > 0
+            ? h('p', { className: 'age-err', role: 'alert' },
+              t('saveNeedsFix', { count: issueCount }) + ' ' + issueSummary(issues))
+            : null,
           notice === null ? null : h('p', { className: noticeClass(notice.kind), role: notice.kind === 'error' ? 'alert' : 'status' }, notice.text),
           anySignedIn ? h('p', { className: 'age-notice age-warn' }, t('reloginNote')) : null,
           toolsOpen ? renderTools() : null,
@@ -1957,6 +2161,11 @@ window.__ModuleLoader__.load({
         localTranslate,
         draftFromValue,
         accountUpdate,
+        rememberLoginView,
+        openAuthorization,
+        requestSignIn,
+        autoOpenSignIn,
+        signInPageCopy,
         payloadConnections,
         validateDraft,
         parsePortableDocument,

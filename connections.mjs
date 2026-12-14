@@ -13,8 +13,8 @@ export const CONNECTION_REASONING_EFFORTS = Object.freeze([...CHAT_REASONING_EFF
 const LEGACY_ID = 'legacy';
 const LEGACY_FIELDS = ['tenantId', 'clientId', 'expectedUsername', 'endpoint', 'redirectHost', 'redirectPort', 'redirectPath', 'models'];
 const CONFIG_FIELDS = new Set(['connections', ...LEGACY_FIELDS]);
-const CONNECTION_FIELDS = new Set(['id', 'name', 'enabled', ...LEGACY_FIELDS]);
-const PORTABLE_CONNECTION_FIELDS = new Set([...CONNECTION_FIELDS].filter(key => key !== 'expectedUsername'));
+const PORTABLE_CONNECTION_FIELDS = new Set(['id', 'name', 'enabled', ...LEGACY_FIELDS.filter(key => key !== 'expectedUsername')]);
+const CONNECTION_FIELDS = new Set([...PORTABLE_CONNECTION_FIELDS, 'expectedUsername', 'rememberLogin']);
 const PORTABLE_FIELDS = new Set(['version', 'connections']);
 const MODEL_FIELDS = new Set([
   'id', 'name', 'alias', 'apiStyle', 'toolSupport', 'reasoningEffort', 'reasoningEfforts', 'defaultReasoningEffort',
@@ -172,6 +172,7 @@ function connection(value, path, fields = CONNECTION_FIELDS) {
     name: text(raw.name, `${path}.name`),
     provider: id === LEGACY_ID ? LEGACY_PROVIDER : `${LEGACY_PROVIDER}-${id}`,
     enabled: boolean(raw.enabled, true, `${path}.enabled`),
+    rememberLogin: boolean(raw.rememberLogin, false, `${path}.rememberLogin`),
     tenantId: guid(raw.tenantId, `${path}.tenantId`),
     clientId: guid(raw.clientId, `${path}.clientId`, id === LEGACY_ID),
     ...(raw.expectedUsername === undefined ? {} : { expectedUsername: text(raw.expectedUsername, `${path}.expectedUsername`, true) }),
@@ -208,12 +209,13 @@ export function modelEndpoint(connection, model) {
   return gatewayBase(connection?.endpoint, 'connection.endpoint') + operation;
 }
 
-function portableConfig({ provider: _provider, expectedUsername: _account, ...config }) {
+function portableConfig({ provider: _provider, expectedUsername: _account, rememberLogin: _localOptIn, ...config }) {
   return config;
 }
 
-function localConfig({ provider: _provider, ...config }) {
-  return config;
+/** Local schema: absence means off, as on older versions. */
+export function localConnectionConfig({ provider: _provider, rememberLogin, ...config }) {
+  return rememberLogin === true ? { ...config, rememberLogin: true } : config;
 }
 
 function jsonSizeError() {
@@ -299,7 +301,7 @@ export function importConnections(json) {
 
 /** Merge in order without overwriting any existing connection or mutating either input. */
 export function mergeConnections(config, json) {
-  const existing = normalizeConnections(config).map(localConfig);
+  const existing = normalizeConnections(config).map(localConnectionConfig);
   const incoming = importConnections(json).connections;
   const connections = uniqueIds([...existing, ...incoming], 'merged connections');
   if (connections.length > CONNECTION_LIMITS.connections) {

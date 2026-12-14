@@ -4,6 +4,7 @@ import { normalizeConnections } from './connections.mjs';
 import { isDesktopPeer, isLocalDesktopHost } from './desktop.mjs';
 import { createGatewayManagement } from './manage.mjs';
 import { createModelAuthDriver } from './model-auth-driver.mjs';
+import { createEntraSecretStore, isEntraSecretStoreAvailable } from './secret-store.mjs';
 
 export { validateConfig } from './config.mjs';
 
@@ -35,14 +36,16 @@ export function apply(ctx, config) {
     const localHost = () => !!desktopAuthentication && isLocalDesktopHost(local);
     if (!localHost()) return;
     const connections = normalizeConnections(config);
+    const getSecretStore = options => createEntraSecretStore(options);
     const runtime = mountGateway({ ctx: local, connections,
       LlmAdapter, LlmError, attributionHeaders,
       retry: resolveRetryPolicy({ mode: 'normal', maxRetries: 0 }, name),
-      authorize: localHost, authorizeManagement: localHost });
+      authorize: localHost, authorizeManagement: localHost, createSecretStore: getSecretStore });
+    const getSession = id => [...runtime.sessions.values()].find(session => session.connection.id === id);
     let nativeAuth = false;
     local.inject(['modelAuthProviders'], bound => {
       if (bound.modelAuthProviders.version !== 1) return;
-      bound.modelAuthProviders.register(createModelAuthDriver({ runtime, connections, localHost,
+      bound.modelAuthProviders.register(createModelAuthDriver({ runtime, connections, localHost, LlmError,
         authorizePeer: peer => isDesktopPeer(peer, desktopAuthentication.apply) }));
       bound.effect(() => {
         nativeAuth = true;
@@ -52,8 +55,15 @@ export function apply(ctx, config) {
     const management = createGatewayManagement({
       getConfig: () => config,
       isNativeAuth: () => nativeAuth,
+      rememberLoginAvailable: () => localHost() && isEntraSecretStoreAvailable(),
+      async clearRememberedLogin(connection) {
+        if (!localHost() || connection.rememberLogin !== true) throw new Error('Local Desktop authorization is required.');
+        const item = getSession(connection.id);
+        if (item) await item.signOut();
+        else await getSecretStore({ connection, enabled: true }).clear();
+      },
       getAccount: id => {
-        const item = [...runtime.sessions.values()].find(session => session.connection.id === id);
+        const item = getSession(id);
         return item && { signIn: item.signIn, signOut: item.signOut, snapshot: item.account };
       },
       persist: async ({ derive }) => {

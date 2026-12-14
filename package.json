@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-azure-gateway-entra",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Microsoft Entra sign-in for Azure AI Gateway model routes in DeepSeek Harness",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
   },
   "files": [
     "adapter.mjs", "auth.mjs", "client.js", "config.mjs", "connections.mjs", "desktop.mjs", "index.mjs",
-    "manage.mjs", "model-auth-driver.mjs", "responses.mjs", "runtime-deps.mjs", "session.mjs", "stream.mjs", "cordis.patch.yml",
+    "manage.mjs", "model-auth-driver.mjs", "responses.mjs", "runtime-deps.mjs", "secret-store.mjs", "session.mjs", "stream.mjs", "cordis.patch.yml",
     "cordis.patch.local.example.yml", "locale/*.json", "README.md", "CHANGELOG.md",
     "docs/quickstart.zh.md", "docs/troubleshooting.md", "icon.svg"
   ],

@@ -54,6 +54,7 @@ test('legacy configuration keeps provider/model IDs, account guard and singleton
   const [legacy] = normalizeConnections(config);
   assert.deepEqual({ id: legacy.id, provider: legacy.provider, clientId: legacy.clientId }, { id: 'legacy', provider: LEGACY_PROVIDER, clientId: '' });
   assert.equal(legacy.expectedUsername, config.expectedUsername);
+  assert.equal(legacy.rememberLogin, false);
   assert.deepEqual(legacy.models[0], {
     ...model, alias: model.id, apiStyle: 'chat-completions', reasoningEffort: 'medium', reasoningEfforts: ['medium'],
     defaultReasoningEffort: 'medium', stopSupport: true, temperatureSupport: true, contextWindow: 0, maxOutputTokens: 0,
@@ -127,6 +128,20 @@ test('merge refuses collisions and late validation failure without mutating eith
   assert.equal(merged.connections[0].expectedUsername, existing.connections[0].expectedUsername);
   merged.connections[0].models[0].id = 'independent';
   assert.deepEqual(existing, before);
+});
+
+test('remember sign-in defaults off, travels only in local config, and is preserved on merge', () => {
+  const local = { connections: [named('remembered', { rememberLogin: true }), named('private')] };
+  assert.deepEqual(normalizeConnections(local).map(item => item.rememberLogin), [true, false]);
+  assert.throws(() => normalizeConnection(named('bad', { rememberLogin: 'true' })), /rememberLogin must be a boolean/);
+  const exported = exportConnections(local);
+  assert.doesNotMatch(exported, /rememberLogin/);
+  assert.deepEqual(normalizeConnections(importConnections(exported)).map(item => item.rememberLogin), [false, false]);
+  const merged = mergeConnections(local, portable(named('new')));
+  assert.deepEqual(normalizeConnections(merged).map(item => item.rememberLogin), [true, false, false]);
+  for (const value of [true, false, null]) {
+    assert.throws(() => importConnections(portable(named('new', { rememberLogin: value }))), /non-portable field/);
+  }
 });
 
 test('portable input refuses unknown fields and credentials at every level without echoing them', () => {
