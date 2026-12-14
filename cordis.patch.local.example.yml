@@ -1,0 +1,35 @@
+# EXAMPLE ONLY — copy this shape into YOUR OWN profile patch layer.
+#
+# Do not commit a filled-in copy of this file to the public repository.
+# Target location: <profile directory>/cordis.patch.yml
+# (the user patch layer, applied after every bundle layer).
+#
+# A row override replaces the whole `config` object, so restate every field
+# this bundle needs; nothing is deep-merged.
+- id: azure-gateway-entra
+  name: '@local/dsh-azure-gateway-entra'
+  # The bundle inserts this row disabled; this is what activates it.
+  disabled: false
+  config:
+    # Directory (tenant) ID of the Entra app. GUID.
+    tenantId: '00000000-0000-0000-0000-000000000000'
+    # Application (client) ID of a PUBLIC client app. GUID; never a secret.
+    clientId: '00000000-0000-0000-0000-000000000000'
+    # Optional account guard. Delete the line to accept any tenant account.
+    expectedUsername: name@example.com
+    # Clean HTTPS gateway Chat Completions URL, no port/query/fragment.
+    endpoint: 'https://your-gateway-host.ai.gateway.azure.com/your-route/models/openai/v1/chat/completions'
+    redirectHost: localhost
+    redirectPort: 0
+    redirectPath: /
+    models:
+      - id: your-model-route
+        name: Your model name
+        contextWindow: 0
+        maxOutputTokens: 0
+        apiStyle: chat-completions
+        # Set `unsupported` for a route known to reject function tools on
+        # Chat Completions, `supported` only after you verified it works.
+        toolSupport: unsupported
+        # temperatureSupport: false
+        # stopSupport: false

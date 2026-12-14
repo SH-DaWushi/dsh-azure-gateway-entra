@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Azure AI 网关（Entra SSO）",
+    "description": "使用 Microsoft Entra 企业账号登录，在 DSH 中使用 Azure AI 网关模型。"
+  }
+}

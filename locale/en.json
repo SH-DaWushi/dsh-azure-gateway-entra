@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Azure AI Gateway (Entra SSO)",
+    "description": "Sign in with Microsoft Entra ID and use Azure AI Gateway models in DSH."
+  }
+}

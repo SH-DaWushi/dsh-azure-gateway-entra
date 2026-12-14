@@ -1,0 +1,1177 @@
+{
+  "$comment": "Synthetic regression fixture. It preserves the request shape, tool count, schema nesting, and aggregate serialized tools size; no field text or per-field byte count is a historical capture.",
+  "model": {
+    "alias": "sample-deployment/sample-model",
+    "family": "sample-model"
+  },
+  "route": {
+    "endpoint": "https://gateway.example.test/default/models/openai/v1/chat/completions",
+    "authMode": "entra-bearer"
+  },
+  "mainRequest": {
+    "messageRoles": [
+      "system",
+      "user",
+      "user",
+      "user",
+      "user",
+      "user"
+    ],
+    "toolCount": 39,
+    "toolsBytes": 38105,
+    "bodyKeys": [
+      "model",
+      "stream",
+      "stream_options",
+      "messages",
+      "tools"
+    ]
+  },
+  "titleRequest": {
+    "messageRoles": [
+      "system",
+      "user"
+    ],
+    "toolCount": 0,
+    "maxTokens": 4096,
+    "bodyKeys": [
+      "model",
+      "stream",
+      "stream_options",
+      "messages",
+      "max_completion_tokens"
+    ]
+  },
+  "tools": [
+    {
+      "name": "sample_tool_01",
+      "description": "Synthetic catalog tool 01 for exercising placeholder inputs. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Test data may include café labels to exercise UTF-8 handling. Sample. Sample. Sample. Sample. Sample. Sample...",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. Fill sample fields with values suitable for their declared types. Sample."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. Test data may include café labels to exercise UTF-8 handling. Sample....",
+            "enum": [
+              "sample_01",
+              "sample_02"
+            ]
+          },
+          "field_03": {
+            "type": "string",
+            "description": "Synthetic field_03 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_02",
+      "description": "Synthetic catalog tool 02 for exercising placeholder inputs. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "array",
+            "description": "Synthetic field_01 for a sample array value. This standalone example does not require a live service. Sample. Sample..",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "field_01": {
+                  "type": "string",
+                  "description": "Synthetic field_01 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample.."
+                },
+                "field_02": {
+                  "type": "string",
+                  "description": "Synthetic field_02 for a sample string value. Nested records follow the same conventions as top-level records. Sample.."
+                },
+                "field_03": {
+                  "type": "string",
+                  "description": "Synthetic field_03 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+                },
+                "field_04": {
+                  "type": "array",
+                  "description": "Synthetic field_04 for a sample array value. Fill sample fields with values suitable for their declared types. Sample.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "field_01": {
+                        "type": "string",
+                        "description": "Synthetic field_01 for a sample string value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+                      },
+                      "field_02": {
+                        "type": "string",
+                        "description": "Synthetic field_02 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+                      }
+                    },
+                    "required": [
+                      "field_01"
+                    ]
+                  }
+                },
+                "field_05": {
+                  "type": "boolean",
+                  "description": "Synthetic field_05 for a sample boolean value. Reuse the declared format when comparing serialized results. Sample......"
+                }
+              },
+              "required": [
+                "field_01",
+                "field_02"
+              ]
+            }
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_03",
+      "description": "Synthetic catalog tool 03 for exercising placeholder inputs. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Nested records follow the same conventions as top-level records. This example uses invented catalog records.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "field_01": {
+                "type": "string",
+                "description": "Synthetic field_01 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample..",
+                "enum": [
+                  "sample_01",
+                  "sample_02"
+                ]
+              },
+              "field_02": {
+                "type": "string",
+                "description": "Synthetic field_02 for a sample string value. Nested records follow the same conventions as top-level records. Sample.."
+              },
+              "field_03": {
+                "type": "string",
+                "description": "Synthetic field_03 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+              },
+              "field_04": {
+                "description": "Synthetic field_04 for a sample undefined value. Fill sample fields with values suitable for their declared types. Sample."
+              }
+            },
+            "required": [
+              "field_01",
+              "field_02",
+              "field_03"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "sample_tool_04",
+      "description": "Synthetic catalog tool 04 for exercising placeholder inputs. Test data may include café labels to exercise UTF-8 handling. The record labels are arbitrary and have no external meaning. Reuse the declared format when comparing serialized results. Sample. Sample. Sample. Sample......",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+          },
+          "field_02": {
+            "type": "number",
+            "description": "Synthetic field_02 for a sample number value. Reuse the declared format when comparing serialized results. Sample......"
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_05",
+      "description": "Synthetic catalog tool 05 for exercising placeholder inputs. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Nested records follow the same conventions as top-level records. This example uses invented catalog records.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample.."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_06",
+      "description": "Synthetic catalog tool 06 for exercising placeholder inputs. Nested records follow the same conventions as top-level records. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_07",
+      "description": "Synthetic catalog tool 07 for exercising placeholder inputs. Fill sample fields with values suitable for their declared types. Test data may include café labels to exercise UTF-8 handling. The record labels are arbitrary and have no external meaning. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+          },
+          "field_03": {
+            "type": "string",
+            "description": "Synthetic field_03 for a sample string value. Reuse the declared format when comparing serialized results. Sample......"
+          },
+          "field_04": {
+            "type": "boolean",
+            "description": "Synthetic field_04 for a sample boolean value. This standalone example does not require a live service. Sample. Sample.."
+          },
+          "field_05": {
+            "type": "string",
+            "description": "Synthetic field_05 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample..",
+            "enum": [
+              "sample_01",
+              "sample_02"
+            ]
+          },
+          "field_06": {
+            "type": "string",
+            "description": "Synthetic field_06 for a sample string value. Nested records follow the same conventions as top-level records. Sample.."
+          }
+        },
+        "required": [
+          "field_01",
+          "field_02",
+          "field_03"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_08",
+      "description": "Synthetic catalog tool 08 for exercising placeholder inputs. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Test data may include café labels to exercise UTF-8 handling. Sample. Sample. Sample. Sample. Sample. Sample...",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. Fill sample fields with values suitable for their declared types. Sample."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+          }
+        }
+      }
+    },
+    {
+      "name": "sample_tool_09",
+      "description": "Synthetic catalog tool 09 for exercising placeholder inputs. The record labels are arbitrary and have no external meaning. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. Sample. Sample. Sample. Sample. Sample....",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "sample_tool_10",
+      "description": "Synthetic catalog tool 10 for exercising placeholder inputs. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "sample_tool_11",
+      "description": "Synthetic catalog tool 11 for exercising placeholder inputs. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Nested records follow the same conventions as top-level records. This example uses invented catalog records.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample.."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. Nested records follow the same conventions as top-level records. Sample.."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_12",
+      "description": "Synthetic catalog tool 12 for exercising placeholder inputs. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Test data may include café labels to exercise UTF-8 handling. Sample. Sample. Sample. Sample. Sample. Sample...",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. Fill sample fields with values suitable for their declared types. Sample."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+          },
+          "field_03": {
+            "type": "string",
+            "description": "Synthetic field_03 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_13",
+      "description": "Synthetic catalog tool 13 for exercising placeholder inputs. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. This standalone example does not require a live service. Sample. Sample.."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample.."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_14",
+      "description": "Synthetic catalog tool 14 for exercising placeholder inputs. Nested records follow the same conventions as top-level records. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "sample_tool_15",
+      "description": "Synthetic catalog tool 15 for exercising placeholder inputs. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Test data may include café labels to exercise UTF-8 handling. Sample. Sample. Sample. Sample. Sample. Sample...",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. Fill sample fields with values suitable for their declared types. Sample."
+          },
+          "field_02": {
+            "type": "boolean",
+            "description": "Synthetic field_02 for a sample boolean value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+          },
+          "field_03": {
+            "type": "number",
+            "description": "Synthetic field_03 for a sample number value. The record labels are arbitrary and have no external meaning. Sample....."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_16",
+      "description": "Synthetic catalog tool 16 for exercising placeholder inputs. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "sample_tool_17",
+      "description": "Synthetic catalog tool 17 for exercising placeholder inputs. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Nested records follow the same conventions as top-level records. This example uses invented catalog records.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample.."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. Nested records follow the same conventions as top-level records. Sample.."
+          }
+        }
+      }
+    },
+    {
+      "name": "sample_tool_18",
+      "description": "Synthetic catalog tool 18 for exercising placeholder inputs. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Test data may include café labels to exercise UTF-8 handling. Sample. Sample. Sample. Sample. Sample. Sample...",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "sample_tool_19",
+      "description": "Synthetic catalog tool 19 for exercising placeholder inputs. Fill sample fields with values suitable for their declared types. Test data may include café labels to exercise UTF-8 handling. The record labels are arbitrary and have no external meaning. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. Test data may include café labels to exercise UTF-8 handling. Sample....",
+            "enum": [
+              "sample_01",
+              "sample_02",
+              "sample_03",
+              "sample_04",
+              "sample_05",
+              "sample_06",
+              "sample_07",
+              "sample_08"
+            ]
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+          },
+          "field_03": {
+            "type": "boolean",
+            "description": "Synthetic field_03 for a sample boolean value. Reuse the declared format when comparing serialized results. Sample......"
+          },
+          "field_04": {
+            "type": "string",
+            "description": "Synthetic field_04 for a sample string value. This standalone example does not require a live service. Sample. Sample.."
+          },
+          "field_05": {
+            "type": "boolean",
+            "description": "Synthetic field_05 for a sample boolean value. A short label is sufficient to identify a sample record. Sample. Sample.."
+          },
+          "field_06": {
+            "type": "array",
+            "description": "Synthetic field_06 for a sample array value. Nested records follow the same conventions as top-level records. Sample..",
+            "items": {
+              "type": "string"
+            }
+          },
+          "field_07": {
+            "type": "string",
+            "description": "Synthetic field_07 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+          },
+          "field_08": {
+            "type": "number",
+            "description": "Synthetic field_08 for a sample number value. Fill sample fields with values suitable for their declared types. Sample."
+          },
+          "field_09": {
+            "type": "number",
+            "description": "Synthetic field_09 for a sample number value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_20",
+      "description": "Synthetic catalog tool 20 for exercising placeholder inputs. The record labels are arbitrary and have no external meaning. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. Sample. Sample. Sample. Sample. Sample....",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "array",
+            "description": "Synthetic field_01 for a sample array value. Reuse the declared format when comparing serialized results. Sample......",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "field_01": {
+                  "type": "string",
+                  "description": "Synthetic field_01 for a sample string value. This standalone example does not require a live service. Sample. Sample.."
+                },
+                "field_02": {
+                  "type": "string",
+                  "description": "Synthetic field_02 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample.."
+                }
+              },
+              "required": [
+                "field_01"
+              ]
+            }
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_21",
+      "description": "Synthetic catalog tool 21 for exercising placeholder inputs. Nested records follow the same conventions as top-level records. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "enum": [
+              "sample_01",
+              "sample_02",
+              "sample_03",
+              "sample_04",
+              "sample_05"
+            ],
+            "description": "Synthetic field_01 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. Fill sample fields with values suitable for their declared types. Sample."
+          },
+          "field_03": {
+            "type": "boolean",
+            "description": "Synthetic field_03 for a sample boolean value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+          },
+          "field_04": {
+            "type": "number",
+            "description": "Synthetic field_04 for a sample number value. The record labels are arbitrary and have no external meaning. Sample....."
+          }
+        }
+      }
+    },
+    {
+      "name": "sample_tool_22",
+      "description": "Synthetic catalog tool 22 for exercising placeholder inputs. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. This standalone example does not require a live service. Sample. Sample.."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample.."
+          },
+          "field_03": {
+            "type": "number",
+            "description": "Synthetic field_03 for a sample number value. Nested records follow the same conventions as top-level records. Sample.."
+          },
+          "field_04": {
+            "type": "string",
+            "description": "Synthetic field_04 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+          },
+          "field_05": {
+            "type": "boolean",
+            "description": "Synthetic field_05 for a sample boolean value. Fill sample fields with values suitable for their declared types. Sample."
+          },
+          "field_06": {
+            "type": "string",
+            "description": "Synthetic field_06 for a sample string value. Test data may include café labels to exercise UTF-8 handling. Sample....",
+            "enum": [
+              "sample_01",
+              "sample_02"
+            ]
+          },
+          "field_07": {
+            "type": "string",
+            "description": "Synthetic field_07 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+          }
+        },
+        "required": [
+          "field_01",
+          "field_02"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_23",
+      "description": "Synthetic catalog tool 23 for exercising placeholder inputs. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. This standalone example does not require a live service. Sample. Sample.."
+          },
+          "field_02": {
+            "type": "number",
+            "description": "Synthetic field_02 for a sample number value. A short label is sufficient to identify a sample record. Sample. Sample.."
+          },
+          "field_03": {
+            "type": "number",
+            "description": "Synthetic field_03 for a sample number value. Nested records follow the same conventions as top-level records. Sample.."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_24",
+      "description": "Synthetic catalog tool 24 for exercising placeholder inputs. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Test data may include café labels to exercise UTF-8 handling. Sample. Sample. Sample. Sample. Sample. Sample...",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. Fill sample fields with values suitable for their declared types. Sample."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_25",
+      "description": "Synthetic catalog tool 25 for exercising placeholder inputs. Test data may include café labels to exercise UTF-8 handling. The record labels are arbitrary and have no external meaning. Reuse the declared format when comparing serialized results. Sample. Sample. Sample. Sample......",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. Reuse the declared format when comparing serialized results. Sample......"
+          },
+          "field_03": {
+            "type": "string",
+            "description": "Synthetic field_03 for a sample string value. This standalone example does not require a live service. Sample. Sample.."
+          },
+          "field_04": {
+            "type": "string",
+            "description": "Synthetic field_04 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample..",
+            "enum": [
+              "sample_01",
+              "sample_02",
+              "sample_03"
+            ]
+          }
+        },
+        "required": [
+          "field_01",
+          "field_02",
+          "field_03",
+          "field_04"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_26",
+      "description": "Synthetic catalog tool 26 for exercising placeholder inputs. Nested records follow the same conventions as top-level records. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. Fill sample fields with values suitable for their declared types. Sample.",
+            "enum": [
+              "sample_01",
+              "sample_02"
+            ]
+          },
+          "field_03": {
+            "type": "string",
+            "description": "Synthetic field_03 for a sample string value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+          },
+          "field_04": {
+            "type": "string",
+            "description": "Synthetic field_04 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+          },
+          "field_05": {
+            "type": "string",
+            "description": "Synthetic field_05 for a sample string value. Reuse the declared format when comparing serialized results. Sample......"
+          },
+          "field_06": {
+            "type": "string",
+            "description": "Synthetic field_06 for a sample string value. This standalone example does not require a live service. Sample. Sample..",
+            "enum": [
+              "sample_01",
+              "sample_02",
+              "sample_03"
+            ]
+          },
+          "field_07": {
+            "type": "boolean",
+            "description": "Synthetic field_07 for a sample boolean value. A short label is sufficient to identify a sample record. Sample. Sample.."
+          },
+          "field_08": {
+            "type": "string",
+            "description": "Synthetic field_08 for a sample string value. Nested records follow the same conventions as top-level records. Sample.."
+          }
+        },
+        "required": [
+          "field_01",
+          "field_02"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_27",
+      "description": "Synthetic catalog tool 27 for exercising placeholder inputs. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Test data may include café labels to exercise UTF-8 handling. Sample. Sample. Sample. Sample. Sample. Sample...",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "boolean",
+            "description": "Synthetic field_01 for a sample boolean value. Fill sample fields with values suitable for their declared types. Sample."
+          },
+          "field_02": {
+            "type": "integer",
+            "description": "Synthetic field_02 for a sample integer value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+          },
+          "field_03": {
+            "type": "integer",
+            "description": "Synthetic field_03 for a sample integer value. The record labels are arbitrary and have no external meaning. Sample....."
+          }
+        }
+      }
+    },
+    {
+      "name": "sample_tool_28",
+      "description": "Synthetic catalog tool 28 for exercising placeholder inputs. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. This standalone example does not require a live service. Sample. Sample.."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_29",
+      "description": "Synthetic catalog tool 29 for exercising placeholder inputs. A short label is sufficient to identify a sample record. Nested records follow the same conventions as top-level records. This example uses invented catalog records. Sample. Sample. Sample. Sample. Sample. Sample. Sample..",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. Nested records follow the same conventions as top-level records. Sample.."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+          }
+        },
+        "required": [
+          "field_01",
+          "field_02"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_30",
+      "description": "Synthetic catalog tool 30 for exercising placeholder inputs. Fill sample fields with values suitable for their declared types. Test data may include café labels to exercise UTF-8 handling. The record labels are arbitrary and have no external meaning. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_31",
+      "description": "Synthetic catalog tool 31 for exercising placeholder inputs. The record labels are arbitrary and have no external meaning. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. Sample. Sample. Sample. Sample. Sample....",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. Reuse the declared format when comparing serialized results. Sample......"
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. This standalone example does not require a live service. Sample. Sample.."
+          },
+          "field_03": {
+            "type": "string",
+            "description": "Synthetic field_03 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample.."
+          },
+          "field_04": {
+            "type": "string",
+            "description": "Synthetic field_04 for a sample string value. Nested records follow the same conventions as top-level records. Sample.."
+          },
+          "field_05": {
+            "type": "string",
+            "description": "Synthetic field_05 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+          },
+          "field_06": {
+            "type": "string",
+            "description": "Synthetic field_06 for a sample string value. Fill sample fields with values suitable for their declared types. Sample."
+          }
+        },
+        "required": [
+          "field_01",
+          "field_03"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_32",
+      "description": "Synthetic catalog tool 32 for exercising placeholder inputs. Test data may include café labels to exercise UTF-8 handling. The record labels are arbitrary and have no external meaning. Reuse the declared format when comparing serialized results. Sample. Sample. Sample. Sample......",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. Reuse the declared format when comparing serialized results. Sample......"
+          },
+          "field_03": {
+            "type": "string",
+            "description": "Synthetic field_03 for a sample string value. This standalone example does not require a live service. Sample. Sample.."
+          }
+        },
+        "required": [
+          "field_01",
+          "field_03"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_33",
+      "description": "Synthetic catalog tool 33 for exercising placeholder inputs. A short label is sufficient to identify a sample record. Nested records follow the same conventions as top-level records. This example uses invented catalog records. Sample. Sample. Sample. Sample. Sample. Sample. Sample..",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "array",
+            "description": "Synthetic field_01 for a sample array value. Nested records follow the same conventions as top-level records. Sample..",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "field_01": {
+                  "type": "string",
+                  "description": "Synthetic field_01 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+                },
+                "field_02": {
+                  "type": "string",
+                  "description": "Synthetic field_02 for a sample string value. Fill sample fields with values suitable for their declared types. Sample.",
+                  "enum": [
+                    "sample_01",
+                    "sample_02",
+                    "sample_03"
+                  ]
+                }
+              },
+              "required": [
+                "field_01",
+                "field_02"
+              ]
+            }
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_34",
+      "description": "Synthetic catalog tool 34 for exercising placeholder inputs. Test data may include café labels to exercise UTF-8 handling. The record labels are arbitrary and have no external meaning. Reuse the declared format when comparing serialized results. Sample. Sample. Sample. Sample......",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+          },
+          "field_02": {
+            "type": "number",
+            "description": "Synthetic field_02 for a sample number value. Reuse the declared format when comparing serialized results. Sample......"
+          },
+          "field_03": {
+            "type": "string",
+            "description": "Synthetic field_03 for a sample string value. This standalone example does not require a live service. Sample. Sample..",
+            "enum": [
+              "sample_01",
+              "sample_02",
+              "sample_03",
+              "sample_04",
+              "sample_05"
+            ]
+          },
+          "field_04": {
+            "type": "string",
+            "description": "Synthetic field_04 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample.."
+          },
+          "field_05": {
+            "type": "number",
+            "description": "Synthetic field_05 for a sample number value. Nested records follow the same conventions as top-level records. Sample.."
+          },
+          "field_06": {
+            "type": "string",
+            "description": "Synthetic field_06 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+          }
+        },
+        "required": [
+          "field_01",
+          "field_02",
+          "field_03"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_35",
+      "description": "Synthetic catalog tool 35 for exercising placeholder inputs. Fill sample fields with values suitable for their declared types. Test data may include café labels to exercise UTF-8 handling. The record labels are arbitrary and have no external meaning. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "integer",
+            "description": "Synthetic field_01 for a sample integer value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+          }
+        }
+      }
+    },
+    {
+      "name": "sample_tool_36",
+      "description": "Synthetic catalog tool 36 for exercising placeholder inputs. The record labels are arbitrary and have no external meaning. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. Sample. Sample. Sample. Sample. Sample....",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. Reuse the declared format when comparing serialized results. Sample......"
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_37",
+      "description": "Synthetic catalog tool 37 for exercising placeholder inputs. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Nested records follow the same conventions as top-level records. This example uses invented catalog records.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "array",
+            "description": "Synthetic field_01 for a sample array value. A short label is sufficient to identify a sample record. Sample. Sample..",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "field_01"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_38",
+      "description": "Synthetic catalog tool 38 for exercising placeholder inputs. Nested records follow the same conventions as top-level records. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+          },
+          "field_02": {
+            "type": "object",
+            "description": "Synthetic field_02 for a sample object value. Fill sample fields with values suitable for their declared types. Sample.",
+            "additionalProperties": true,
+            "properties": {
+              "field_01": {
+                "type": "string",
+                "description": "Synthetic field_01 for a sample string value. Test data may include café labels to exercise UTF-8 handling. Sample...."
+              },
+              "field_02": {
+                "type": "string",
+                "description": "Synthetic field_02 for a sample string value. The record labels are arbitrary and have no external meaning. Sample....."
+              },
+              "field_03": {
+                "type": "string",
+                "description": "Synthetic field_03 for a sample string value. Reuse the declared format when comparing serialized results. Sample......"
+              },
+              "field_04": {
+                "type": "array",
+                "description": "Synthetic field_04 for a sample array value. This standalone example does not require a live service. Sample. Sample..",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "field_01": {
+                      "type": "string",
+                      "description": "Synthetic field_01 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample.."
+                    },
+                    "field_02": {
+                      "type": "string",
+                      "description": "Synthetic field_02 for a sample string value. Nested records follow the same conventions as top-level records. Sample.."
+                    },
+                    "field_03": {
+                      "type": "string",
+                      "description": "Synthetic field_03 for a sample string value. This example uses invented catalog records. Sample. Sample. Sample......."
+                    },
+                    "field_04": {
+                      "type": "string",
+                      "description": "Synthetic field_04 for a sample string value. Fill sample fields with values suitable for their declared types. Sample."
+                    }
+                  },
+                  "required": [
+                    "field_01"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "field_01",
+              "field_02"
+            ]
+          },
+          "field_03": {
+            "type": "object",
+            "description": "Synthetic field_03 for a sample object value. Test data may include café labels to exercise UTF-8 handling. Sample....",
+            "additionalProperties": true
+          },
+          "field_04": {
+            "type": "boolean",
+            "description": "Synthetic field_04 for a sample boolean value. The record labels are arbitrary and have no external meaning. Sample....."
+          }
+        },
+        "required": [
+          "field_01",
+          "field_02"
+        ]
+      }
+    },
+    {
+      "name": "sample_tool_39",
+      "description": "Synthetic catalog tool 39 for exercising placeholder inputs. Reuse the declared format when comparing serialized results. This standalone example does not require a live service. A short label is sufficient to identify a sample record. Sample. Sample. Sample. Sample. Sample. Sample.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "field_01": {
+            "type": "string",
+            "description": "Synthetic field_01 for a sample string value. This standalone example does not require a live service. Sample. Sample.."
+          },
+          "field_02": {
+            "type": "string",
+            "description": "Synthetic field_02 for a sample string value. A short label is sufficient to identify a sample record. Sample. Sample.."
+          },
+          "field_03": {
+            "type": "string",
+            "description": "Synthetic field_03 for a sample string value. Nested records follow the same conventions as top-level records. Sample..",
+            "enum": [
+              "sample_01",
+              "sample_02"
+            ]
+          },
+          "field_04": {
+            "type": "string",
+            "description": "Synthetic field_04 for a sample string value. This example uses invented catalog records. Fill sample fields with values suitable for their declared types. Sample. Sample....."
+          }
+        },
+        "required": [
+          "field_01",
+          "field_02"
+        ]
+      }
+    }
+  ],
+  "minimalTool": {
+    "name": "sample_minimal",
+    "description": "Select one record from an example catalog.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "field_01": {
+          "type": "string",
+          "description": "Synthetic record label."
+        }
+      },
+      "required": [
+        "field_01"
+      ]
+    }
+  },
+  "history": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Please list three sample items."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Use a simple set of labels."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Add an example with a café label."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Return the labels in the same order."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Keep the result short."
+        }
+      ]
+    }
+  ]
+}

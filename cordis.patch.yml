@@ -1,0 +1,50 @@
+# Bundle patch for a DSH model-provider bundle.
+#
+# This row is INSERTED DISABLED and carries placeholder values only, so that
+# installing the bundle cannot activate a provider pointed at invented
+# identifiers. Nothing here is a real tenant, client, gateway, or model.
+#
+# To use it, put YOUR real values in your own profile patch layer
+# (<profile directory>/cordis.patch.yml) as an id-targeted override that sets
+# `disabled: false` and restates the complete `config`; see
+# cordis.patch.local.example.yml. Do not commit real values to this repository.
+- insert:
+    - id: azure-gateway-entra
+      name: '@local/dsh-azure-gateway-entra'
+      disabled: true
+      config:
+        # Directory (tenant) ID of the Microsoft Entra app. GUID, required.
+        tenantId: '00000000-0000-0000-0000-000000000000'
+        # Application (client) ID of a PUBLIC client app. GUID; never a secret.
+        clientId: '00000000-0000-0000-0000-000000000000'
+        # Optional account guard, e.g. 'name@example.com'. Leave empty to accept
+        # any account in the tenant above.
+        expectedUsername: ''
+        # Full gateway Chat Completions URL. Must be clean HTTPS on
+        # *.ai.gateway.azure.com with a /<route>/models/openai/v1/chat/completions
+        # path, and no port, user info, query, or fragment.
+        endpoint: 'https://replace-with-your-gateway-host.ai.gateway.azure.com/replace-with-your-route/models/openai/v1/chat/completions'
+        # Loopback redirect. Keep '/' unless your app registration uses another
+        # registered localhost path such as '/callback'.
+        redirectHost: localhost
+        redirectPort: 0
+        redirectPath: /
+        models:
+          # Route/alias selector sent to the gateway as the model. Replace it.
+          - id: replace-with-your-model-route
+            name: Replace with your model name
+            # 0 leaves the DSH default for each.
+            contextWindow: 0
+            maxOutputTokens: 0
+            # This bundle implements Chat Completions only.
+            apiStyle: chat-completions
+            # Declare only what you verified for this route. `unsupported`
+            # rejects requests that carry tools before any token or network use.
+            # Omit the field when you have not verified either way.
+            # toolSupport: supported
+            # Optional. When set, it is sent as reasoning_effort and a caller
+            # asking for a different effort is refused locally.
+            # reasoningEffort: medium
+            # Enable only for a route verified to accept these parameters.
+            temperatureSupport: false
+            stopSupport: false

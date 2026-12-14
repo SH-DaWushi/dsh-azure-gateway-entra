@@ -1,0 +1,40 @@
+# Dependencies and local environment
+node_modules/
+
+# Local configuration that may hold real tenant/client/gateway identifiers.
+# The committed placeholder patch and the .example overlay stay tracked.
+cordis.patch.local.yml
+cordis.patch.local.*.yml
+!cordis.patch.local.example.yml
+private/
+secrets/
+*.local.yml
+.env
+.env.*
+
+# Editor and OS noise
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and test output that could contain request or response data
+*.log
+*.jsonl
+*.zstd
+*.tgz
+_p0probe/
+npm-debug.log*
+coverage/
+.nyc_output/
+test-results/
+*.tsbuildinfo
+
+# DSH profile artifacts that must never enter this repository
+.dsh/
+profile/
+cordis.patch.yml.bak*
+package.json.bak*
+pnpm-lock.yaml.bak*
